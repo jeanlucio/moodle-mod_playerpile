@@ -28,6 +28,6 @@
  * @param int $oldversion The version we are upgrading from.
  * @return bool
  */
-function xmldb_mod_playerpile_upgrade(int $oldversion): bool {
+function xmldb_playerpile_upgrade(int $oldversion): bool {
     return true;
 }
