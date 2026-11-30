@@ -11,6 +11,17 @@
         <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Activity name"/>
         <FIELD NAME="intro" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Activity description"/>
         <FIELD NAME="introformat" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="levels" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="10" SEQUENCE="false" COMMENT="Campaign levels (1 to 10), 10 phases each; the first N levels of layouts/campaign.json"/>
+        <FIELD NAME="questiontrios" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="2" SEQUENCE="false" COMMENT="Question tile trios per phase (0 to 5), capped with booktrios at a third of the phase's trios"/>
+        <FIELD NAME="booktrios" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Book tile trios per phase (0 to 3); ignored when the activity has no cards"/>
+        <FIELD NAME="freeboosters" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Free helps per phase (0 to 5), usable for any help without a question"/>
+        <FIELD NAME="secondchance" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = the second chance help is offered when the tray fills"/>
+        <FIELD NAME="hints" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = the hint help is available"/>
+        <FIELD NAME="maxattempts" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Attempts allowed per phase; 0 = unlimited"/>
+        <FIELD NAME="considererrors" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = the grade also weighs the share of correct answers"/>
+        <FIELD NAME="grade" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="100" SEQUENCE="false" COMMENT="Maximum grade; points only (scales are rejected)"/>
+        <FIELD NAME="gradepass" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Grade to pass, also applied on the grade item"/>
+        <FIELD NAME="completionphases" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Custom completion rule: phases to win; 0 = rule off"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>

@@ -25,10 +25,14 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['modulename'] = 'PlayerPile';
-$string['modulename_help'] = 'O módulo de atividade PlayerPile.';
+$string['modulename_help'] = 'O PlayerPile é um jogo de combinar peças: as peças ficam empilhadas em camadas, um toque leva uma peça livre para a bandeja, e três peças iguais somem. As peças de pergunta e as ajudas fazem as questões cadastradas pelo professor, e as peças de livro abrem informações curtas sobre a matéria. A campanha tem até 10 níveis de 10 fases, do mais fácil ao mais difícil.';
 $string['modulenameplural'] = 'PlayerPile';
 $string['playerpile:addinstance'] = 'Adicionar uma nova atividade PlayerPile';
+$string['playerpile:managecards'] = 'Gerenciar as informações do PlayerPile';
+$string['playerpile:managequestions'] = 'Gerenciar o banco de questões do PlayerPile';
+$string['playerpile:play'] = 'Jogar o PlayerPile';
 $string['playerpile:view'] = 'Ver atividade PlayerPile';
+$string['playerpile:viewreport'] = 'Ver o relatório de todos os estudantes do PlayerPile';
 $string['pluginadministration'] = 'Administração de PlayerPile';
 $string['pluginname'] = 'PlayerPile';
 $string['privacy:metadata'] = 'O plugin PlayerPile não armazena nenhum dado pessoal.';

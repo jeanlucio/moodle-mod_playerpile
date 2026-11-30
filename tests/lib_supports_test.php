@@ -49,7 +49,7 @@ final class lib_supports_test extends \basic_testcase {
     public function test_supports_known_features(): void {
         $this->assertTrue(playerpile_supports(FEATURE_MOD_INTRO));
         $this->assertTrue(playerpile_supports(FEATURE_BACKUP_MOODLE2));
-        $this->assertSame(MOD_PURPOSE_CONTENT, playerpile_supports(FEATURE_MOD_PURPOSE));
+        $this->assertSame(MOD_PURPOSE_ASSESSMENT, playerpile_supports(FEATURE_MOD_PURPOSE));
         $this->assertNull(playerpile_supports('unknown_feature'));
     }
 

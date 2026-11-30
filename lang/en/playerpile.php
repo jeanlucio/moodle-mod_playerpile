@@ -25,10 +25,14 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['modulename'] = 'PlayerPile';
-$string['modulename_help'] = 'The PlayerPile activity module.';
+$string['modulename_help'] = 'PlayerPile is a tile matching game: tiles are stacked in layers, a tap sends a free tile to the tray, and three equal tiles vanish. Question tiles and helps ask the questions the teacher registered, and book tiles open short subject notes. The campaign has up to 10 levels of 10 phases, from easy to hard.';
 $string['modulenameplural'] = 'PlayerPile';
 $string['playerpile:addinstance'] = 'Add a new PlayerPile activity';
+$string['playerpile:managecards'] = 'Manage the PlayerPile information cards';
+$string['playerpile:managequestions'] = 'Manage the PlayerPile question bank';
+$string['playerpile:play'] = 'Play PlayerPile';
 $string['playerpile:view'] = 'View PlayerPile activity';
+$string['playerpile:viewreport'] = 'View every student\'s PlayerPile report';
 $string['pluginadministration'] = 'PlayerPile administration';
 $string['pluginname'] = 'PlayerPile';
 $string['privacy:metadata'] = 'The PlayerPile plugin does not store any personal data.';
