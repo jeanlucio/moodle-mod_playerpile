@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['dealfailed'] = 'Não foi possível preparar esta fase. Tente de novo; se continuar acontecendo, avise o professor.';
 $string['modulename'] = 'PlayerPile';
 $string['modulename_help'] = 'O PlayerPile é um jogo de combinar peças: as peças ficam empilhadas em camadas, um toque leva uma peça livre para a bandeja, e três peças iguais somem. As peças de pergunta e as ajudas fazem as questões cadastradas pelo professor, e as peças de livro abrem informações curtas sobre a matéria. A campanha tem até 10 níveis de 10 fases, do mais fácil ao mais difícil.';
 $string['modulenameplural'] = 'PlayerPile';

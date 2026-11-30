@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['dealfailed'] = 'This phase could not be prepared. Please try again; if it keeps happening, tell your teacher.';
 $string['modulename'] = 'PlayerPile';
 $string['modulename_help'] = 'PlayerPile is a tile matching game: tiles are stacked in layers, a tap sends a free tile to the tray, and three equal tiles vanish. Question tiles and helps ask the questions the teacher registered, and book tiles open short subject notes. The campaign has up to 10 levels of 10 phases, from easy to hard.';
 $string['modulenameplural'] = 'PlayerPile';
