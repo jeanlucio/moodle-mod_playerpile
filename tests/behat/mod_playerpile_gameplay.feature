@@ -31,7 +31,7 @@ Feature: Play a PlayerPile phase
 
   Scenario: A student wins the first phase and the teacher sees it in the report
     Given I am on the "Pile" "playerpile activity" page logged in as "student1"
-    When I click on "Play" "link"
+    When I click on "Play" "link" in the ".pl-lobby" "css_element"
     And I wait until the PlayerPile board is ready
     And I play the PlayerPile phase of "Pile" to the end answering "True"
     Then I should see "Phase won!"
@@ -45,5 +45,5 @@ Feature: Play a PlayerPile phase
 
   Scenario: A student opens the game for the first time and reads how to play
     Given I am on the "Pile" "playerpile activity" page logged in as "teacher1"
-    When I click on "Play" "link"
+    When I click on "Play" "link" in the ".pl-lobby" "css_element"
     Then I should see "How to play" in the ".modal.show" "css_element"
