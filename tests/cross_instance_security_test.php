@@ -67,6 +67,9 @@ final class cross_instance_security_test extends \advanced_testcase {
         parent::setUp();
         $this->resetAfterTest();
         require_once($CFG->dirroot . '/mod/playerpile/lib.php');
+        // The welcome e-mail of an enrolment sets the page up for output, and the file server's require_login() could
+        // then no longer set the course.
+        set_config('sendcoursewelcomemessage', 0, 'enrol_manual');
         $course = $this->getDataGenerator()->create_course();
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $this->student = $this->getDataGenerator()->create_and_enrol($course, 'student');
