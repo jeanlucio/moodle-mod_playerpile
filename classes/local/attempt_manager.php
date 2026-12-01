@@ -56,6 +56,17 @@ class attempt_manager {
               WHERE playerpileid = :playerpileid AND userid = :userid AND status = :won",
             ['playerpileid' => $playerpile->id, 'userid' => $userid, 'won' => 'won']
         );
+        return self::next_after($playerpile, $best);
+    }
+
+    /**
+     * The phase after the furthest one won, or null when it was the campaign's last.
+     *
+     * @param \stdClass $playerpile Activity instance.
+     * @param int $best Furthest phase won, as level * 100 + phase; 0 when none.
+     * @return array|null ['level' => int, 'phase' => int]
+     */
+    public static function next_after(\stdClass $playerpile, int $best): ?array {
         if ($best === 0) {
             return ['level' => 1, 'phase' => 1];
         }
@@ -99,6 +110,9 @@ class attempt_manager {
             if (!$next) {
                 return null;
             }
+            if (self::attempts_left($playerpile, $userid) === 0) {
+                throw new \moodle_exception('noattemptsleft', 'mod_playerpile');
+            }
             $phase = layout_repository::get_phase($next['level'], $next['phase']);
             // Question tiles only when there is a question to ask, book tiles only when there is a card to open.
             $questions = questions_repository::has_approved_question((int)$playerpile->id) ? (int)$playerpile->questiontrios : 0;
@@ -126,6 +140,7 @@ class attempt_manager {
                 'timemodified' => $now,
             ];
             $attempt->id = $DB->insert_record('playerpile_attempts', $attempt);
+            self::trigger('attempt_started', $playerpile, $attempt, $userid);
             return $DB->get_record('playerpile_attempts', ['id' => $attempt->id], '*', MUST_EXIST);
         });
     }
@@ -257,7 +272,12 @@ class attempt_manager {
                 'timefinished' => $now,
                 'timemodified' => $now,
             ]);
-            return ['status' => $result['status'], 'next' => self::next_phase($playerpile, $userid)];
+            self::after_finish($playerpile, $attempt, $userid, $result['status']);
+            return [
+                'status' => $result['status'],
+                'next' => self::next_phase($playerpile, $userid),
+                'attemptsleft' => self::attempts_left($playerpile, $userid),
+            ];
         });
     }
 
@@ -311,6 +331,80 @@ class attempt_manager {
             ['attemptid' => $attempt->id]
         );
         return array_map(fn($at): array => ['at' => (int)$at], $offsets);
+    }
+
+    /**
+     * Losses the student still has before the campaign closes, or null when the activity has no limit.
+     *
+     * @param \stdClass $playerpile Activity instance.
+     * @param int $userid Student.
+     * @return int|null
+     */
+    public static function attempts_left(\stdClass $playerpile, int $userid): ?int {
+        global $DB;
+        if ((int)$playerpile->maxattempts <= 0) {
+            return null;
+        }
+        $lost = $DB->count_records('playerpile_attempts', ['playerpileid' => $playerpile->id, 'userid' => $userid,
+            'status' => 'lost']);
+        return max(0, (int)$playerpile->maxattempts - $lost);
+    }
+
+    /**
+     * What a finished phase changes in the rest of Moodle: the grade, the completion state and the log.
+     *
+     * Moodle has no task that re-evaluates automatic completion, so the state is updated right here.
+     *
+     * @param \stdClass $playerpile Activity instance.
+     * @param \stdClass $attempt The attempt.
+     * @param int $userid Student.
+     * @param string $status won or lost.
+     * @return void
+     */
+    private static function after_finish(\stdClass $playerpile, \stdClass $attempt, int $userid, string $status): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/mod/playerpile/lib.php');
+        require_once($CFG->libdir . '/completionlib.php');
+        $instance = $DB->get_record('playerpile', ['id' => $playerpile->id], '*', MUST_EXIST);
+        playerpile_update_grades($instance, $userid);
+        $cm = get_coursemodule_from_instance('playerpile', $instance->id, $instance->course, false, MUST_EXIST);
+        $course = get_course($instance->course);
+        $completion = new \completion_info($course);
+        if ($completion->is_enabled($cm)) {
+            $completion->update_state($cm, COMPLETION_UNKNOWN, $userid);
+        }
+        self::trigger('attempt_finished', $instance, $attempt, $userid, $status);
+    }
+
+    /**
+     * Triggers an attempt event in the activity's context.
+     *
+     * @param string $name attempt_started or attempt_finished.
+     * @param \stdClass $playerpile Activity instance.
+     * @param \stdClass $attempt The attempt.
+     * @param int $userid Student.
+     * @param string|null $status won or lost, for attempt_finished.
+     * @return void
+     */
+    private static function trigger(
+        string $name,
+        \stdClass $playerpile,
+        \stdClass $attempt,
+        int $userid,
+        ?string $status = null
+    ): void {
+        $cm = get_coursemodule_from_instance('playerpile', $playerpile->id, $playerpile->course, false, MUST_EXIST);
+        $other = ['level' => (int)$attempt->attemptlevel, 'phase' => (int)$attempt->attemptphase];
+        if ($status !== null) {
+            $other['status'] = $status;
+        }
+        $class = "\\mod_playerpile\\event\\{$name}";
+        $class::create([
+            'objectid' => $attempt->id,
+            'context' => \context_module::instance($cm->id),
+            'relateduserid' => $userid,
+            'other' => $other,
+        ])->trigger();
     }
 
     /**

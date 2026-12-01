@@ -17,6 +17,7 @@
         <FIELD NAME="freeboosters" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Free helps per phase (0 to 5), usable for any help without a question"/>
         <FIELD NAME="secondchance" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = the second chance help is offered when the tray fills"/>
         <FIELD NAME="hints" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = the hint help is available"/>
+        <FIELD NAME="questionhints" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = a question's hint is shown after a wrong answer"/>
         <FIELD NAME="maxattempts" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Attempts allowed per phase; 0 = unlimited"/>
         <FIELD NAME="considererrors" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = the grade also weighs the share of correct answers"/>
         <FIELD NAME="grade" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="100" SEQUENCE="false" COMMENT="Maximum grade; points only (scales are rejected)"/>

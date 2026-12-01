@@ -219,6 +219,20 @@
     font-size: 1.2rem;
 }
 
+.path-mod-playerpile .pl-won {
+    margin-block-end: 0.25rem;
+}
+
+.path-mod-playerpile .pl-report .pl-current {
+    min-width: 9rem;
+}
+
+.path-mod-playerpile .pl-campaignbar {
+    max-width: 24rem;
+    margin-inline: auto;
+    margin-block-end: 1rem;
+}
+
 /**
  * Question management listing (managequestions.php): the action row, the collapsible import panel, the
  * filters, the bulk bar and the question cell. The page is the teacher's own, in the plain Moodle look,

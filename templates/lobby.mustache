@@ -21,7 +21,11 @@
 
     Context variables required for this template:
     * complete - Whether every phase is won.
+    * ended - Whether the campaign ended because no defeat is left.
     * progress - Text with the next level and phase.
+    * won - Text with the phases won out of the campaign's.
+    * percent - Share of the phases won, 0 to 100.
+    * attemptsleft - Text with the defeats left, empty when unlimited.
     * canplay - Whether the user may play.
     * playurl - URL of the game page.
     * shelf - Information cards the student already opened: id, title (plain text), content (already formatted by
@@ -30,18 +34,35 @@
     Example context (json):
     {
         "complete": false,
+        "ended": false,
         "progress": "Next: level 1, phase 1",
+        "won": "3 of 100 phases won",
+        "percent": 3,
+        "attemptsleft": "Defeats left: 2",
         "canplay": true,
         "playurl": "https://example.com/mod/playerpile/play.php?id=12",
         "shelf": [{"id": 3, "title": "Photosynthesis", "content": "<p>Plants turn light into sugar.</p>"}]
     }
 }}
 <div class="pl-lobby">
+    <p class="pl-won">{{won}}</p>
+    <div class="progress pl-campaignbar" role="progressbar" aria-valuenow="{{percent}}" aria-valuemin="0"
+        aria-valuemax="100" aria-label="{{won}}">
+        <div class="progress-bar" style="width: {{percent}}%"><span class="visually-hidden">{{percent}}%</span></div>
+    </div>
     {{#complete}}
         <p class="pl-progress">{{#str}} campaigncomplete, mod_playerpile {{/str}}</p>
     {{/complete}}
+    {{#ended}}
+        <p class="pl-progress">{{#str}} noattemptsleft, mod_playerpile {{/str}}</p>
+    {{/ended}}
     {{^complete}}
-        <p class="pl-progress">{{progress}}</p>
+        {{^ended}}
+            <p class="pl-progress">{{progress}}</p>
+            {{#attemptsleft}}
+                <p class="pl-attemptsleft">{{attemptsleft}}</p>
+            {{/attemptsleft}}
+        {{/ended}}
         {{#canplay}}
             <a class="btn btn-primary btn-lg" href="{{playurl}}">{{#str}} play, mod_playerpile {{/str}}</a>
         {{/canplay}}

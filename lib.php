@@ -51,6 +51,10 @@ function playerpile_supports(string $feature): mixed {
             return true;
         case FEATURE_COMPLETION_TRACKS_VIEWS:
             return true;
+        case FEATURE_COMPLETION_HAS_RULES:
+            return true;
+        case FEATURE_GRADE_HAS_GRADE:
+            return true;
         case FEATURE_MOD_PURPOSE:
             return MOD_PURPOSE_ASSESSMENT;
         default:
@@ -70,8 +74,10 @@ function playerpile_add_instance(stdClass $data, ?mod_playerpile_mod_form $mform
 
     $data->timecreated = time();
     $data->timemodified = $data->timecreated;
+    $data->id = $DB->insert_record('playerpile', $data);
+    playerpile_grade_item_update(playerpile_with_idnumber($data));
 
-    return $DB->insert_record('playerpile', $data);
+    return (int)$data->id;
 }
 
 /**
@@ -86,8 +92,20 @@ function playerpile_update_instance(stdClass $data, ?mod_playerpile_mod_form $mf
 
     $data->id = $data->instance;
     $data->timemodified = time();
+    $old = $DB->get_record('playerpile', ['id' => $data->id], '*', MUST_EXIST);
+    $DB->update_record('playerpile', $data);
+    $playerpile = playerpile_with_idnumber($data);
+    playerpile_grade_item_update($playerpile);
 
-    return $DB->update_record('playerpile', $data);
+    // Every input of the grade: when one changes, the grades already recorded are computed again.
+    foreach (['levels', 'grade', 'considererrors'] as $field) {
+        if ((string)$playerpile->$field !== (string)$old->$field) {
+            playerpile_update_grades($playerpile);
+            break;
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -97,11 +115,14 @@ function playerpile_update_instance(stdClass $data, ?mod_playerpile_mod_form $mf
  * @return bool True on success.
  */
 function playerpile_delete_instance(int $id): bool {
-    global $DB;
+    global $CFG, $DB;
 
-    if (!$DB->record_exists('playerpile', ['id' => $id])) {
+    $playerpile = $DB->get_record('playerpile', ['id' => $id]);
+    if (!$playerpile) {
         return false;
     }
+    require_once($CFG->libdir . '/gradelib.php');
+    grade_update('mod/playerpile', $playerpile->course, 'mod', 'playerpile', $id, 0, null, ['deleted' => 1]);
 
     foreach (['playerpile_attempt_questions', 'playerpile_attempt_cards'] as $table) {
         $DB->delete_records_select(
@@ -169,6 +190,10 @@ function playerpile_reset_userdata(stdClass $data): array {
         'playerpileid IN (SELECT id FROM {playerpile} WHERE course = :courseid)',
         ['courseid' => $data->courseid]
     );
+    // Core calls no reset_gradebook of its own: without this, a later recompute would bring the grades back.
+    foreach ($DB->get_records('playerpile', ['course' => $data->courseid]) as $playerpile) {
+        playerpile_grade_item_update($playerpile, 'reset');
+    }
     return [[
         'component' => get_string('modulenameplural', 'playerpile'),
         'item' => get_string('resetattempts', 'playerpile'),
@@ -185,7 +210,11 @@ function playerpile_reset_userdata(stdClass $data): array {
 function playerpile_get_coursemodule_info(stdClass $coursemodule): cached_cm_info|false {
     global $DB;
 
-    $instance = $DB->get_record('playerpile', ['id' => $coursemodule->instance], 'id, name, intro, introformat');
+    $instance = $DB->get_record(
+        'playerpile',
+        ['id' => $coursemodule->instance],
+        'id, name, intro, introformat, completionphases'
+    );
     if (!$instance) {
         return false;
     }
@@ -195,12 +224,15 @@ function playerpile_get_coursemodule_info(stdClass $coursemodule): cached_cm_inf
     if ($coursemodule->showdescription) {
         $info->content = format_module_intro('playerpile', $instance, $coursemodule->id, false);
     }
+    if ($coursemodule->completion == COMPLETION_TRACKING_AUTOMATIC) {
+        $info->customdata['customcompletionrules']['completionphases'] = (int)$instance->completionphases;
+    }
 
     return $info;
 }
 
 /**
- * Adds the question bank and information cards links to the activity administration navigation.
+ * Adds the question bank, information cards and report links to the activity administration navigation.
  *
  * @param settings_navigation $settings The settings navigation object.
  * @param navigation_node $node The node to add the link to.
@@ -218,6 +250,12 @@ function playerpile_extend_settings_navigation(settings_navigation $settings, na
         $node->add(
             get_string('managecards', 'mod_playerpile'),
             new moodle_url('/mod/playerpile/managecards.php', ['id' => $cm->id])
+        );
+    }
+    if (has_capability('mod/playerpile:viewreport', $cm->context)) {
+        $node->add(
+            get_string('report', 'mod_playerpile'),
+            new moodle_url('/mod/playerpile/report.php', ['id' => $cm->id])
         );
     }
 }
@@ -283,4 +321,128 @@ function playerpile_pluginfile(
     }
     send_stored_file($file, null, 0, $forcedownload, $options);
     return true;
+}
+
+/**
+ * The stored activity, with the course module's ID number when the form sent one.
+ *
+ * The form data may lack columns the grade item needs (a script or a test sends only what it changes), so the grade
+ * item is built from the stored row.
+ *
+ * @param stdClass $data Data saved by add_instance or update_instance, with its id.
+ * @return stdClass
+ */
+function playerpile_with_idnumber(stdClass $data): stdClass {
+    global $DB;
+    $playerpile = $DB->get_record('playerpile', ['id' => $data->id], '*', MUST_EXIST);
+    if (isset($data->cmidnumber)) {
+        $playerpile->cmidnumber = $data->cmidnumber;
+    }
+    return $playerpile;
+}
+
+/**
+ * Creates or updates the activity's grade item; with \$grades, also records them.
+ *
+ * @param stdClass $playerpile Activity instance (with cmidnumber when coming from the form).
+ * @param mixed $grades Grades to record, 'reset' to clear them all, or null for the item only.
+ * @return int GRADE_UPDATE_OK, or an error code.
+ */
+function playerpile_grade_item_update(stdClass $playerpile, mixed $grades = null): int {
+    global $CFG;
+    require_once($CFG->libdir . '/gradelib.php');
+
+    $params = ['itemname' => $playerpile->name];
+    // Only the form carries cmidnumber; an empty idnumber would wipe the one the teacher set.
+    if (isset($playerpile->cmidnumber)) {
+        $params['idnumber'] = $playerpile->cmidnumber;
+    }
+    if ((int)$playerpile->grade > 0) {
+        $params['gradetype'] = GRADE_TYPE_VALUE;
+        $params['grademax'] = (float)$playerpile->grade;
+        $params['grademin'] = 0.0;
+    } else {
+        $params['gradetype'] = GRADE_TYPE_NONE;
+    }
+    $isreset = $grades === 'reset';
+    if ($isreset) {
+        $params['reset'] = true;
+        $grades = null;
+    }
+    $result = grade_update('mod/playerpile', $playerpile->course, 'mod', 'playerpile', $playerpile->id, 0, $grades, $params);
+
+    // Grade_update() drops a gradepass key in $params (it is not in its allow-list): set it on the item instead.
+    if ($result === GRADE_UPDATE_OK && !$isreset && !empty($playerpile->gradepass)) {
+        $gradeitem = grade_item::fetch([
+            'itemtype' => 'mod',
+            'itemmodule' => 'playerpile',
+            'iteminstance' => $playerpile->id,
+            'itemnumber' => 0,
+            'courseid' => $playerpile->course,
+        ]);
+        if ($gradeitem && (float)$gradeitem->gradepass !== (float)$playerpile->gradepass) {
+            $gradeitem->gradepass = (float)$playerpile->gradepass;
+            $gradeitem->update();
+        }
+    }
+    return $result;
+}
+
+/**
+ * Computes and records the campaign grade of one student, or of every student with attempts.
+ *
+ * @param stdClass $playerpile Activity instance.
+ * @param int $userid A student, or 0 for all.
+ * @return void
+ */
+function playerpile_update_grades(stdClass $playerpile, int $userid = 0): void {
+    global $DB;
+
+    $params = ['ppid' => $playerpile->id];
+    $where = 'playerpileid = :ppid';
+    if ($userid > 0) {
+        $where .= ' AND userid = :userid';
+        $params['userid'] = $userid;
+    }
+    $attempts = $DB->get_records_select(
+        'playerpile_attempts',
+        $where,
+        $params,
+        'id ASC',
+        'id, userid, attemptlevel, attemptphase, status, questionscorrect, questionstotal, timefinished'
+    );
+    $byuser = [];
+    foreach ($attempts as $attempt) {
+        $byuser[$attempt->userid][] = $attempt;
+    }
+    $grades = [];
+    foreach ($byuser as $uid => $list) {
+        $result = \mod_playerpile\local\grade_calculator::grade($playerpile, $list);
+        if ($result === null) {
+            continue;
+        }
+        $grades[$uid] = (object)[
+            'userid' => $uid,
+            'rawgrade' => $result['rawgrade'],
+            'datesubmitted' => $result['datesubmitted'],
+        ];
+    }
+    if ($userid > 0 && !$grades) {
+        $grades[$userid] = (object)['userid' => $userid, 'rawgrade' => null];
+    }
+    playerpile_grade_item_update($playerpile, $grades ?: null);
+}
+
+/**
+ * Descriptions of the active custom completion rules, for the activity completion report.
+ *
+ * @param stdClass|cm_info $cm Course module with its custom data.
+ * @return string[]
+ */
+function playerpile_get_completion_active_rule_descriptions(stdClass|cm_info $cm): array {
+    $rules = $cm->customdata['customcompletionrules'] ?? [];
+    if (empty($cm->completion) || empty($rules['completionphases'])) {
+        return [];
+    }
+    return [get_string('completionphases_desc', 'mod_playerpile', (int)$rules['completionphases'])];
 }

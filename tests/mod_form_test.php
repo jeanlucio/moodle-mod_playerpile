@@ -1,0 +1,173 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Tests for the activity settings form.
+ *
+ * @package    mod_playerpile
+ * @category   test
+ * @copyright  2026 Jean Lúcio
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+namespace mod_playerpile;
+
+/**
+ * Tests for mod_playerpile_mod_form: validation, the completion rule's names and clearing an unticked rule.
+ *
+ * @covers \mod_playerpile_mod_form
+ */
+final class mod_form_test extends \advanced_testcase {
+    /** @var \stdClass Course with completion enabled. */
+    private \stdClass $course;
+
+    #[\Override]
+    protected function setUp(): void {
+        global $CFG;
+        parent::setUp();
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        require_once($CFG->dirroot . '/mod/playerpile/mod_form.php');
+        require_once($CFG->dirroot . '/mod/playerpile/lib.php');
+        $this->course = $this->getDataGenerator()->create_course(['enablecompletion' => 1]);
+    }
+
+    /**
+     * The form of an existing activity.
+     *
+     * @param array $settings Activity settings.
+     * @return array [form, instance]
+     */
+    private function build_form(array $settings = []): array {
+        global $DB, $PAGE;
+        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $this->course->id] + $settings);
+        $cm = get_coursemodule_from_instance('playerpile', $instance->id);
+        $PAGE->set_course($this->course);
+        $data = $DB->get_record('playerpile', ['id' => $instance->id]);
+        $data->instance = $instance->id;
+        $data->id = $cm->id;
+        $data->course = $this->course->id;
+        return [new \mod_playerpile_mod_form($data, 0, $cm, $this->course), $instance];
+    }
+
+    /**
+     * A scale, a negative attempt limit and a number of phases the campaign does not have are refused.
+     *
+     * @return void
+     */
+    public function test_validation(): void {
+        [$form, $instance] = $this->build_form();
+        $base = ['name' => 'Pile', 'levels' => 2, 'grade' => 100, 'maxattempts' => 0, 'modulename' => 'playerpile',
+            'instance' => $instance->id, 'coursemodule' => $instance->cmid, 'availabilityconditionsjson' => '',
+            'cmidnumber' => ''];
+
+        $this->assertSame([], array_intersect_key(
+            $form->validation($base + ['completionphasesenabled' => 1, 'completionphases' => 20], []),
+            array_flip(['grade', 'maxattempts', 'completionphasesgroup'])
+        ));
+
+        $errors = $form->validation(['grade' => -3, 'maxattempts' => -1, 'completionphasesenabled' => 1,
+            'completionphases' => 21] + $base, []);
+        $this->assertArrayHasKey('grade', $errors);
+        $this->assertArrayHasKey('maxattempts', $errors);
+        $this->assertArrayHasKey('completionphasesgroup', $errors);
+
+        $errors = $form->validation(['completionphasesenabled' => 1, 'completionphases' => 0] + $base, []);
+        $this->assertArrayHasKey('completionphasesgroup', $errors);
+    }
+
+    /**
+     * On the "Default activity completion" page core adds a suffix and drops every rule element without it.
+     *
+     * @return void
+     */
+    public function test_completion_rule_names_carry_the_suffix(): void {
+        [$form] = $this->build_form();
+        $form->set_suffix('_playerpile');
+
+        $this->assertSame(['completionphasesgroup_playerpile'], $form->add_completion_rules());
+        $this->assertTrue($form->completion_rule_enabled([
+            'completionphasesenabled_playerpile' => 1,
+            'completionphases_playerpile' => 5,
+        ]));
+        $this->assertFalse($form->completion_rule_enabled(['completionphasesenabled' => 1, 'completionphases' => 5]));
+    }
+
+    /**
+     * An unticked rule, or tracking that is not automatic, is stored as 0; a locked form leaves it alone.
+     *
+     * @return void
+     */
+    public function test_unticked_rule_is_submitted_as_zero(): void {
+        [$form] = $this->build_form();
+
+        $unticked = (object)['completionunlocked' => 1, 'completion' => COMPLETION_TRACKING_AUTOMATIC,
+            'completionphases' => 4];
+        $form->data_postprocessing($unticked);
+        $this->assertSame(0, (int)$unticked->completionphases);
+
+        $manual = (object)['completionunlocked' => 1, 'completion' => COMPLETION_TRACKING_MANUAL,
+            'completionphasesenabled' => 1, 'completionphases' => 4];
+        $form->data_postprocessing($manual);
+        $this->assertSame(0, (int)$manual->completionphases);
+
+        $kept = (object)['completionunlocked' => 1, 'completion' => COMPLETION_TRACKING_AUTOMATIC,
+            'completionphasesenabled' => 1, 'completionphases' => 4];
+        $form->data_postprocessing($kept);
+        $this->assertSame(4, (int)$kept->completionphases);
+
+        $locked = (object)['completion' => COMPLETION_TRACKING_MANUAL, 'completionphases' => 4];
+        $form->data_postprocessing($locked);
+        $this->assertSame(4, (int)$locked->completionphases);
+    }
+
+    /**
+     * The whole save: once the box is unticked, the rule really goes to 0 in the database.
+     *
+     * @return void
+     */
+    public function test_saving_with_the_rule_unticked_clears_it(): void {
+        global $DB;
+        [$form, $instance] = $this->build_form(['completion' => COMPLETION_TRACKING_AUTOMATIC, 'completionphases' => 3]);
+        $this->assertSame(3, (int)$DB->get_field('playerpile', 'completionphases', ['id' => $instance->id]));
+
+        // What the form hands back after the teacher unticked the rule: the count falls back to the stored 3.
+        $data = $DB->get_record('playerpile', ['id' => $instance->id], '*', MUST_EXIST);
+        $data->instance = $instance->id;
+        $data->completionunlocked = 1;
+        $data->completion = COMPLETION_TRACKING_AUTOMATIC;
+        $form->data_postprocessing($data);
+        playerpile_update_instance($data);
+
+        $this->assertSame(0, (int)$DB->get_field('playerpile', 'completionphases', ['id' => $instance->id]));
+    }
+
+    /**
+     * Editing an activity ticks the rule's box when it already has a value.
+     *
+     * @return void
+     */
+    public function test_preprocessing_ticks_the_rule(): void {
+        [$form] = $this->build_form();
+        $values = ['completionphases' => 6];
+        $form->data_preprocessing($values);
+        $this->assertSame(1, $values['completionphasesenabled']);
+
+        $values = ['completionphases' => 0];
+        $form->data_preprocessing($values);
+        $this->assertArrayNotHasKey('completionphasesenabled', $values);
+    }
+}

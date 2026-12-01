@@ -33,6 +33,11 @@ $context = context_module::instance($cm->id);
 require_login($course, true, $cm);
 require_capability('mod/playerpile:play', $context);
 
+// With no defeat left the campaign is over: the Lobby says so instead of a game that cannot start.
+if (\mod_playerpile\local\attempt_manager::attempts_left($instance, (int)$USER->id) === 0) {
+    redirect(new moodle_url('/mod/playerpile/view.php', ['id' => $cm->id]));
+}
+
 $PAGE->set_url('/mod/playerpile/play.php', ['id' => $cm->id]);
 $PAGE->set_title(format_string($instance->name));
 $PAGE->set_heading(format_string($course->fullname));

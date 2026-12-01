@@ -63,11 +63,12 @@ define([
         {key: 'shuffle', icon: 'shuffle'},
     ];
 
-    const STRING_KEYS = ['answerforsecondchance', 'backtolobby', 'blockedtile', 'campaigncomplete', 'coveredtile', 'endphase',
-        'error', 'freehelpgained', 'freehelps', 'help_extraslot', 'help_hint', 'help_shuffle', 'help_undo', 'helpblocked',
-        'helpblockednow', 'helpquestiontitle', 'helps', 'levelphase', 'nextphase', 'nohint', 'phaselost', 'phaselostbody',
-        'phasewon', 'phasewonbody', 'questiontitle', 'answerright', 'answerwrong', 'secondchanceask', 'secondchanceoffer',
-        'secondchancetitle', 'sound', 'tray', 'trayslot', 'trayslotlocked', 'traystate', 'tryagain', 'usesecondchance',
+    const STRING_KEYS = ['answerforsecondchance', 'backtolobby', 'blockedtile', 'campaigncomplete', 'coveredtile',
+        'endphase', 'error', 'freehelpgained', 'freehelps', 'help_extraslot', 'help_hint', 'help_shuffle', 'help_undo',
+        'helpblocked', 'helpblockednow', 'helpquestiontitle', 'helps', 'levelphase', 'nextphase', 'noattemptsleft',
+        'nohint', 'phaselost', 'phaselostbody', 'phasewon', 'phasewonbody', 'questiontitle', 'answerright', 'answerwrong',
+        'secondchanceask', 'secondchanceoffer', 'secondchancetitle', 'sound', 'tray', 'trayslot', 'trayslotlocked',
+        'traystate', 'tryagain', 'usesecondchance',
         ...FIGURES.map(f => `figure_${f}`), 'figure_question', 'figure_book', 'help_secondchance'];
 
     /**
@@ -490,13 +491,18 @@ define([
             }
             const won = result.status === 'won';
             let body = won ? strings.phasewonbody : strings.phaselostbody;
-            let next = won ? strings.nextphase : strings.tryagain;
-            if (result.complete) {
-                body = strings.campaigncomplete;
-                next = strings.backtolobby;
+            const next = won ? strings.nextphase : strings.tryagain;
+            // The campaign is over when every phase is won or, after a defeat, no defeat is left: only the way back.
+            if (result.complete || result.attemptsleft === 0) {
+                body = result.complete ? strings.campaigncomplete : strings.noattemptsleft;
+                const modal = await Notification.alert(won ? strings.phasewon : strings.phaselost, body, strings.backtolobby);
+                modal.getRoot().on(ModalEvents.hidden, () => {
+                    window.location.href = lobby;
+                });
+                return;
             }
             const again = await ask(won ? strings.phasewon : strings.phaselost, body, next, strings.backtolobby);
-            if (again && !result.complete) {
+            if (again) {
                 window.location.reload();
             } else {
                 window.location.href = lobby;

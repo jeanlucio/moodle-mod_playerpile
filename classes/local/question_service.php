@@ -173,7 +173,8 @@ class question_service {
                 'timemodified' => $now,
             ]);
             $feedback = '';
-            if (!$correct) {
+            // The teacher may keep the written hint out of the game (questionhints, SCOPE section 4.3).
+            if (!$correct && !empty($playerpile->questionhints)) {
                 $feedback = (string)question_fetcher::get_hint_text((int)$row->questionid, (int)$playerpile->id, $context);
             }
             return [

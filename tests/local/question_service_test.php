@@ -252,6 +252,25 @@ final class question_service_test extends \advanced_testcase {
     }
 
     /**
+     * With the question hint turned off in the activity, a wrong answer comes back without it.
+     *
+     * @return void
+     */
+    public function test_question_hint_can_be_turned_off(): void {
+        global $DB;
+        $DB->set_field('playerpile', 'questionhints', 0, ['id' => $this->playerpile->id]);
+        $this->playerpile = $DB->get_record('playerpile', ['id' => $this->playerpile->id]);
+        $attempt = attempt_manager::start($this->playerpile, (int)$this->student->id);
+        [$events] = $this->solution($attempt);
+
+        $drawn = $this->draw($attempt, 0, [$events[0]], 'booster', 'undo');
+        $result = $this->answer($attempt, $drawn['attemptquestionid'], $this->wrong);
+
+        $this->assertFalse($result['correct']);
+        $this->assertSame('', $result['feedback']);
+    }
+
+    /**
      * An answer that is not one of the question's options, or a second answer, is refused (CA11).
      *
      * @return void

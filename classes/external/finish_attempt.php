@@ -85,6 +85,7 @@ class finish_attempt extends external_api {
             'complete' => $result['next'] === null,
             'nextlevel' => $result['next']['level'] ?? 0,
             'nextphase' => $result['next']['phase'] ?? 0,
+            'attemptsleft' => $result['attemptsleft'] ?? -1,
         ];
     }
 
@@ -99,6 +100,7 @@ class finish_attempt extends external_api {
             'complete' => new external_value(PARAM_BOOL, 'Whether every phase of the campaign is now won'),
             'nextlevel' => new external_value(PARAM_INT, 'Level of the next phase, 0 when complete'),
             'nextphase' => new external_value(PARAM_INT, 'Next phase, 0 when complete'),
+            'attemptsleft' => new external_value(PARAM_INT, 'Defeats the student may still have, -1 when unlimited'),
         ]);
     }
 }

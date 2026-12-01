@@ -104,7 +104,7 @@ final class attempt_manager_test extends \advanced_testcase {
         $rest = array_slice($events, $half - 1);
         $result = attempt_manager::finish($playerpile, (int)$student->id, (int)$attempt->id, $half - 1, $rest);
 
-        $this->assertSame(['status' => 'won', 'next' => ['level' => 1, 'phase' => 2]], $result);
+        $this->assertSame(['status' => 'won', 'next' => ['level' => 1, 'phase' => 2], 'attemptsleft' => null], $result);
         $next = attempt_manager::start($playerpile, (int)$student->id);
         $this->assertSame([1, 2], [(int)$next->attemptlevel, (int)$next->attemptphase]);
     }
@@ -140,6 +140,30 @@ final class attempt_manager_test extends \advanced_testcase {
 
         $this->assertSame('lost', $result['status']);
         $this->assertSame(['level' => 1, 'phase' => 1], $result['next']);
+    }
+
+    /**
+     * Only defeats spend the limit; once it is spent no phase starts, and an unlimited activity has no count.
+     *
+     * @return void
+     */
+    public function test_defeat_limit(): void {
+        [$playerpile, $student] = $this->setup_activity(['secondchance' => 0, 'maxattempts' => 1]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_playerpile');
+
+        $this->assertSame(1, attempt_manager::attempts_left($playerpile, (int)$student->id));
+        $this->assertSame(1, $generator->play_phase($playerpile, (int)$student->id)['attemptsleft']);
+        $this->assertSame(0, $generator->play_phase($playerpile, (int)$student->id, false)['attemptsleft']);
+
+        try {
+            attempt_manager::start($playerpile, (int)$student->id);
+            $this->fail('No phase starts once the defeats are spent.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('noattemptsleft', $e->errorcode);
+        }
+
+        [$unlimited, $other] = $this->setup_activity();
+        $this->assertNull(attempt_manager::attempts_left($unlimited, (int)$other->id));
     }
 
     /**

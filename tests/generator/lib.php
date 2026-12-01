@@ -43,4 +43,55 @@ class mod_playerpile_generator extends testing_module_generator {
 
         return parent::create_instance($record, $options);
     }
+
+    /**
+     * Plays the student's next phase to the end through the attempt manager, as the game would.
+     *
+     * A win takes the deal's own solution order. A loss fills the tray greedily, so it needs an activity without
+     * the second chance, and no question trio may be due (an activity without approved questions).
+     *
+     * @param \stdClass $playerpile Activity instance, as stored.
+     * @param int $userid Student.
+     * @param bool $win Whether to win the phase.
+     * @return array What attempt_manager::finish() returns.
+     */
+    public function play_phase(\stdClass $playerpile, int $userid, bool $win = true): array {
+        $attempt = \mod_playerpile\local\attempt_manager::start($playerpile, $userid);
+        $phase = \mod_playerpile\local\layout_repository::get_phase((int)$attempt->attemptlevel, (int)$attempt->attemptphase);
+        if ($win) {
+            $deal = \mod_playerpile\local\deal_generator::generate(
+                $phase['tiles'],
+                $phase['types'],
+                $phase['gen'],
+                \mod_playerpile\local\prng::create((int)$attempt->seed),
+                ['questions' => (int)$attempt->questiontrios, 'books' => (int)$attempt->booktrios]
+            );
+            $order = $deal['order'];
+        } else {
+            $rules = new \mod_playerpile\local\pile_rules(
+                $phase['tiles'],
+                \mod_playerpile\local\attempt_manager::deal($attempt, $phase)
+            );
+            $order = [];
+            while (!$rules->is_full() && !$rules->is_cleared()) {
+                // A figure not in the tray yet fills it fastest.
+                $intray = array_map(fn(array $g): int => $g[0], $rules->tray_groups());
+                $free = $rules->free_tiles();
+                $pick = $free[0];
+                foreach ($free as $t) {
+                    if (!in_array($rules->figures()[$t], $intray, true)) {
+                        $pick = $t;
+                        break;
+                    }
+                }
+                $rules->take($pick);
+                $order[] = $pick;
+            }
+            if (!$rules->is_full()) {
+                throw new \coding_exception('The greedy play did not fill the tray of this phase.');
+            }
+        }
+        $events = array_map(fn(int $i): array => ['t' => 'take', 'i' => $i, 'b' => '', 'via' => ''], $order);
+        return \mod_playerpile\local\attempt_manager::finish($playerpile, $userid, (int)$attempt->id, 0, $events);
+    }
 }

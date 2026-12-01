@@ -39,6 +39,7 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
             'freeboosters',
             'secondchance',
             'hints',
+            'questionhints',
             'maxattempts',
             'considererrors',
             'grade',

@@ -50,13 +50,23 @@ $PAGE->set_title(format_string($instance->name));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_pagelayout('incourse');
 
-$next = \mod_playerpile\local\attempt_manager::next_phase($instance, (int)$USER->id);
+$progress = \mod_playerpile\local\report_service::progress($instance, (int)$USER->id);
+$next = $progress['next'];
+$ended = $next !== null && $progress['attemptsleft'] === 0;
 
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('mod_playerpile/lobby', [
     'complete' => $next === null,
+    'ended' => $ended,
     'progress' => $next ? get_string('nextphaselabel', 'mod_playerpile', (object)$next) : '',
-    'canplay' => has_capability('mod/playerpile:play', $context),
+    'won' => get_string('lobbywon', 'mod_playerpile', (object)$progress),
+    'percent' => $progress['percent'],
+    'attemptsleft' => $next && $progress['attemptsleft'] ? get_string(
+        'lobbyattemptsleft',
+        'mod_playerpile',
+        $progress['attemptsleft']
+    ) : '',
+    'canplay' => !$ended && has_capability('mod/playerpile:play', $context),
     'playurl' => (new moodle_url('/mod/playerpile/play.php', ['id' => $cm->id]))->out(false),
     'shelf' => array_values(array_map(
         fn(stdClass $card): array => \mod_playerpile\local\card_repository::export($card, $context),
