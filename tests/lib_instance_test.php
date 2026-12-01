@@ -178,6 +178,108 @@ final class lib_instance_test extends \advanced_testcase {
     }
 
     /**
+     * Gives an activity a question with its answers and a card, and a student's attempt that answered and opened them.
+     *
+     * @param \stdClass $playerpile Activity, as stored.
+     * @param int $userid Student.
+     * @return void
+     */
+    private static function fill(\stdClass $playerpile, int $userid): void {
+        global $DB;
+        $now = time();
+        $questionid = \mod_playerpile\local\questions_repository::add_question(
+            (int)$playerpile->id,
+            'truefalse',
+            'Q',
+            '',
+            [['text' => 'True', 'iscorrect' => true], ['text' => 'False', 'iscorrect' => false]],
+            0
+        );
+        $cardid = $DB->insert_record('playerpile_cards', (object)['playerpileid' => $playerpile->id, 'title' => 'C',
+            'content' => '', 'contentformat' => FORMAT_HTML, 'cardlevel' => 0, 'cardphase' => 0, 'sortorder' => 1,
+            'addedby' => 0, 'timecreated' => $now, 'timemodified' => $now]);
+        $attempt = \mod_playerpile\local\attempt_manager::start($playerpile, $userid);
+        $DB->insert_record('playerpile_attempt_questions', (object)['attemptid' => $attempt->id, 'questionid' => $questionid,
+            'purpose' => 'tile', 'booster' => '', 'eventoffset' => 0, 'timecreated' => $now, 'timemodified' => $now]);
+        $DB->insert_record('playerpile_attempt_cards', (object)['attemptid' => $attempt->id, 'cardid' => $cardid,
+            'eventoffset' => 0, 'timeviewed' => $now, 'timecreated' => $now, 'timemodified' => $now]);
+    }
+
+    /**
+     * Rows an activity has in each of its tables.
+     *
+     * @param int $playerpileid Activity.
+     * @return int[] Keyed by table.
+     */
+    private static function rows(int $playerpileid): array {
+        global $DB;
+        $byattempt = 'attemptid IN (SELECT id FROM {playerpile_attempts} WHERE playerpileid = :ppid)';
+        return [
+            'questions' => $DB->count_records('playerpile_questions', ['playerpileid' => $playerpileid]),
+            'answers' => $DB->count_records_select(
+                'playerpile_question_answers',
+                'questionid IN (SELECT id FROM {playerpile_questions} WHERE playerpileid = :ppid)',
+                ['ppid' => $playerpileid]
+            ),
+            'cards' => $DB->count_records('playerpile_cards', ['playerpileid' => $playerpileid]),
+            'attempts' => $DB->count_records('playerpile_attempts', ['playerpileid' => $playerpileid]),
+            'drawn' => $DB->count_records_select('playerpile_attempt_questions', $byattempt, ['ppid' => $playerpileid]),
+            'opened' => $DB->count_records_select('playerpile_attempt_cards', $byattempt, ['ppid' => $playerpileid]),
+        ];
+    }
+
+    /**
+     * Deleting the activity empties every one of its tables and leaves another activity whole.
+     *
+     * @return void
+     */
+    public function test_delete_instance_removes_every_table(): void {
+        global $DB;
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $ids = [];
+        foreach (['a', 'b'] as $key) {
+            $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id]);
+            self::fill($DB->get_record('playerpile', ['id' => $instance->id]), (int)$student->id);
+            $ids[$key] = $instance;
+        }
+        $full = ['questions' => 1, 'answers' => 2, 'cards' => 1, 'attempts' => 1, 'drawn' => 1, 'opened' => 1];
+        $this->assertSame($full, self::rows((int)$ids['a']->id));
+
+        self::delete_module($course, (int)$ids['a']->cmid);
+
+        $this->assertSame(array_fill_keys(array_keys($full), 0), self::rows((int)$ids['a']->id));
+        $this->assertSame($full, self::rows((int)$ids['b']->id));
+    }
+
+    /**
+     * Resetting the course empties the students' tables and their grades, and keeps the questions and cards.
+     *
+     * @return void
+     */
+    public function test_course_reset_clears_the_students_tables_and_grades(): void {
+        global $CFG, $DB;
+        require_once($CFG->libdir . '/gradelib.php');
+        $course = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id]);
+        $playerpile = $DB->get_record('playerpile', ['id' => $instance->id]);
+        $this->getDataGenerator()->get_plugin_generator('mod_playerpile')->play_phase($playerpile, (int)$student->id);
+        self::fill($playerpile, (int)$student->id);
+        $grades = grade_get_grades($course->id, 'mod', 'playerpile', $playerpile->id, $student->id);
+        $this->assertNotNull($grades->items[0]->grades[$student->id]->grade);
+
+        reset_course_userdata((object)['id' => $course->id, 'courseid' => $course->id, 'reset_playerpile_attempts' => 1]);
+
+        $this->assertSame(
+            ['questions' => 1, 'answers' => 2, 'cards' => 1, 'attempts' => 0, 'drawn' => 0, 'opened' => 0],
+            self::rows((int)$playerpile->id)
+        );
+        $grades = grade_get_grades($course->id, 'mod', 'playerpile', $playerpile->id, $student->id);
+        $this->assertNull($grades->items[0]->grades[$student->id]->grade);
+    }
+
+    /**
      * Deletes a course module the way the running core version does.
      *
      * course_delete_module() is deprecated since Moodle 5.2 (MDL-86856) in favour of cmactions::delete(), which does

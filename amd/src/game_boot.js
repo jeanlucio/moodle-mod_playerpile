@@ -403,7 +403,11 @@ define([
                 state.sent = card.eventoffset;
                 state.books--;
                 const {html, js} = await Templates.renderForPromise('mod_playerpile/card_modal', {content: card.content});
-                const modal = await Modal.create({title: card.title, body: html, removeOnClose: true, isVerticallyCentered: true});
+                // The title arrives as plain text and the modal writes its title as HTML: it goes in as a text node.
+                const heading = document.createElement('span');
+                heading.textContent = card.title;
+                const modal = await Modal.create({title: heading.outerHTML, body: html, removeOnClose: true,
+                    isVerticallyCentered: true});
                 Templates.runTemplateJS(js);
                 await new Promise(resolve => {
                     const root = modal.getRoot()[0];

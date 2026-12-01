@@ -209,4 +209,38 @@ final class card_repository_test extends \advanced_testcase {
         card_repository::delete((int)$this->playerpile->id, $cardid, $this->context);
         $this->assertFalse($DB->record_exists('playerpile_cards', ['id' => $cardid]));
     }
+
+    /**
+     * Data for test_title_is_plain_text: each value of formatstringstriptags.
+     *
+     * @return array
+     */
+    public static function striptags_provider(): array {
+        return ['tags stripped' => [1], 'tags kept' => [0]];
+    }
+
+    /**
+     * A card title reaches the game and the Lobby as plain text, never escaped twice, whatever the site setting.
+     *
+     * The template and the game's modal escape it once; format_string() output would show "A &amp; B" there.
+     *
+     * @dataProvider striptags_provider
+     * @param int $striptags Value of formatstringstriptags.
+     * @return void
+     */
+    public function test_title_is_plain_text(int $striptags): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('formatstringstriptags', $striptags);
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id]);
+        $context = \context_module::instance($instance->cmid);
+        $id = $DB->insert_record('playerpile_cards', (object)['playerpileid' => $instance->id, 'title' => 'A & B > 3',
+            'content' => '<p>x</p>', 'contentformat' => FORMAT_HTML, 'cardlevel' => 0, 'cardphase' => 0, 'sortorder' => 1,
+            'addedby' => 0, 'timecreated' => time(), 'timemodified' => time()]);
+
+        $card = card_repository::export($DB->get_record('playerpile_cards', ['id' => $id]), $context);
+
+        $this->assertSame('A & B > 3', $card['title']);
+    }
 }

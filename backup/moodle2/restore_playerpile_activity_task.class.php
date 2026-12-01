@@ -47,6 +47,15 @@ class restore_playerpile_activity_task extends restore_activity_task {
     public static function define_decode_contents(): array {
         return [
             new restore_decode_content('playerpile', ['intro'], 'playerpile'),
+            // The backup encodes the links inside every text column it writes, so each column shown to someone is
+            // decoded back, under the mapping its restore step registers.
+            new restore_decode_content(
+                'playerpile_questions',
+                ['questiontext', 'generalfeedback', 'hint'],
+                'playerpile_bankquestion'
+            ),
+            new restore_decode_content('playerpile_question_answers', ['answertext'], 'playerpile_bankanswer'),
+            new restore_decode_content('playerpile_cards', ['content'], 'playerpile_card'),
         ];
     }
 

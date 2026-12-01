@@ -96,7 +96,7 @@ class open_card extends external_api {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'eventoffset' => new external_value(PARAM_INT, 'Events the server has now'),
-            'title' => new external_value(PARAM_TEXT, 'Card title, plain text'),
+            'title' => new external_value(PARAM_RAW, 'Card title, plain text: the caller escapes it'),
             'content' => new external_value(PARAM_RAW, 'Card content, formatted'),
         ]);
     }
