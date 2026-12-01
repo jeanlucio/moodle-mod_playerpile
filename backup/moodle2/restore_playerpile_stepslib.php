@@ -35,12 +35,17 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
                 'playerpile_bankanswer',
                 '/activity/playerpile/bankquestions/bankquestion/bankanswers/bankanswer'
             ),
+            new restore_path_element('playerpile_card', '/activity/playerpile/cards/card'),
         ];
         if ($this->get_setting_value('userinfo')) {
             $paths[] = new restore_path_element('playerpile_attempt', '/activity/playerpile/attempts/attempt');
             $paths[] = new restore_path_element(
                 'playerpile_drawnquestion',
                 '/activity/playerpile/attempts/attempt/drawnquestions/drawnquestion'
+            );
+            $paths[] = new restore_path_element(
+                'playerpile_openedcard',
+                '/activity/playerpile/attempts/attempt/openedcards/openedcard'
             );
         }
 
@@ -186,10 +191,51 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
         $DB->insert_record('playerpile_attempt_questions', $data);
     }
 
+    /**
+     * Restores an information card.
+     *
+     * @param array|object $data XML data for this element.
+     * @return void
+     */
+    protected function process_playerpile_card(array|object $data): void {
+        global $DB;
+
+        $data = (object)$data;
+        $oldid = $data->id;
+        $data->playerpileid = $this->get_new_parentid('playerpile');
+        $data->addedby = (int)$this->get_mappingid('user', $data->addedby, 0);
+        $data->timecreated = $this->apply_date_offset($data->timecreated);
+        $data->timemodified = $this->apply_date_offset($data->timemodified);
+        $newitemid = $DB->insert_record('playerpile_cards', $data);
+        $this->set_mapping('playerpile_card', $oldid, $newitemid, true);
+    }
+
+    /**
+     * Restores a card opened in a restored attempt, pointing at the restored card.
+     *
+     * @param array|object $data XML data for this element.
+     * @return void
+     */
+    protected function process_playerpile_openedcard(array|object $data): void {
+        global $DB;
+
+        $data = (object)$data;
+        $data->attemptid = $this->get_new_parentid('playerpile_attempt');
+        $data->cardid = $this->get_mappingid('playerpile_card', $data->cardid);
+        if (!$data->attemptid || !$data->cardid) {
+            return;
+        }
+        $data->timeviewed = $this->apply_date_offset($data->timeviewed);
+        $data->timecreated = $this->apply_date_offset($data->timecreated);
+        $data->timemodified = $this->apply_date_offset($data->timemodified);
+        $DB->insert_record('playerpile_attempt_cards', $data);
+    }
+
     #[\Override]
     protected function after_execute(): void {
         $this->add_related_files('mod_playerpile', 'intro', null);
         $this->add_related_files('mod_playerpile', 'questiontext', 'playerpile_bankquestion');
         $this->add_related_files('mod_playerpile', 'answertext', 'playerpile_bankanswer');
+        $this->add_related_files('mod_playerpile', 'card', 'playerpile_card');
     }
 }

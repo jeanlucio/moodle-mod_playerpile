@@ -74,4 +74,11 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/playerpile:play',
     ],
+    'mod_playerpile_open_card' => [
+        'classname' => 'mod_playerpile\external\open_card',
+        'description' => 'Opens the information card of a book trio and records it.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/playerpile:play',
+    ],
 ];

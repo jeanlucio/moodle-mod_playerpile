@@ -100,9 +100,10 @@ class attempt_manager {
                 return null;
             }
             $phase = layout_repository::get_phase($next['level'], $next['phase']);
-            // Question tiles only when there is a question to ask; book tiles join with the information cards.
+            // Question tiles only when there is a question to ask, book tiles only when there is a card to open.
             $questions = questions_repository::has_approved_question((int)$playerpile->id) ? (int)$playerpile->questiontrios : 0;
-            $specials = deal_generator::special_counts(intdiv($phase['count'], 3), $questions, 0);
+            $books = card_repository::has_cards((int)$playerpile->id) ? (int)$playerpile->booktrios : 0;
+            $specials = deal_generator::special_counts(intdiv($phase['count'], 3), $questions, $books);
             $deal = deal_generator::deal_for_attempt($phase, $specials, random_int(1, 0xFFFFFFFF));
             $now = time();
             $attempt = (object)[
@@ -185,6 +186,7 @@ class attempt_manager {
             'credits' => $credits,
             'blocked' => $result['blocked'],
             'pendingquestions' => $result['pendingquestions'] + $open,
+            'pendingbooks' => $result['pendingbooks'],
         ];
     }
 
@@ -295,6 +297,23 @@ class attempt_manager {
     }
 
     /**
+     * The cards opened in an attempt, in the shape the replay reads: where each was opened.
+     *
+     * @param \stdClass $attempt The attempt.
+     * @return array
+     */
+    public static function cards(\stdClass $attempt): array {
+        global $DB;
+        $offsets = $DB->get_fieldset_select(
+            'playerpile_attempt_cards',
+            'eventoffset',
+            'attemptid = :attemptid ORDER BY eventoffset ASC, id ASC',
+            ['attemptid' => $attempt->id]
+        );
+        return array_map(fn($at): array => ['at' => (int)$at], $offsets);
+    }
+
+    /**
      * The student's attempt in progress, if any.
      *
      * @param \stdClass $playerpile Activity instance.
@@ -361,7 +380,15 @@ class attempt_manager {
             'secondchance' => (bool)$attempt->secondchance,
             'hints' => (bool)$attempt->hints,
         ];
-        $result = replay::run($phase, self::deal($attempt, $phase), (int)$attempt->seed, $config, $log, self::answers($attempt));
+        $result = replay::run(
+            $phase,
+            self::deal($attempt, $phase),
+            (int)$attempt->seed,
+            $config,
+            $log,
+            self::answers($attempt),
+            self::cards($attempt)
+        );
         if (!$result['valid']) {
             throw new \moodle_exception('invalideventlog', 'mod_playerpile');
         }

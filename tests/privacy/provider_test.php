@@ -61,7 +61,11 @@ final class provider_test extends provider_testcase {
      */
     public function test_declared_fields_match_the_tables(): void {
         global $DB;
-        $tables = ['playerpile_attempts' => provider::ATTEMPT_FIELDS, 'playerpile_attempt_questions' => provider::DRAWN_FIELDS];
+        $tables = [
+            'playerpile_attempts' => provider::ATTEMPT_FIELDS,
+            'playerpile_attempt_questions' => provider::DRAWN_FIELDS,
+            'playerpile_attempt_cards' => provider::OPENED_FIELDS,
+        ];
         foreach ($tables as $table => $declared) {
             $columns = array_values(array_diff(array_keys($DB->get_columns($table)), ['id']));
             sort($columns);
@@ -70,7 +74,7 @@ final class provider_test extends provider_testcase {
         }
 
         $items = provider::get_metadata(new collection('mod_playerpile'))->get_collection();
-        $this->assertCount(3, $items);
+        $this->assertCount(5, $items);
         foreach ($items as $item) {
             $this->assertTrue(get_string_manager()->string_exists($item->get_summary(), 'mod_playerpile'));
             foreach ($item->get_privacy_fields() as $string) {

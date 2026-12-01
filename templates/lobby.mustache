@@ -24,13 +24,16 @@
     * progress - Text with the next level and phase.
     * canplay - Whether the user may play.
     * playurl - URL of the game page.
+    * shelf - Information cards the student already opened: id, title (plain text), content (already formatted by
+      format_text() on the server, so it is output as HTML).
 
     Example context (json):
     {
         "complete": false,
         "progress": "Next: level 1, phase 1",
         "canplay": true,
-        "playurl": "https://example.com/mod/playerpile/play.php?id=12"
+        "playurl": "https://example.com/mod/playerpile/play.php?id=12",
+        "shelf": [{"id": 3, "title": "Photosynthesis", "content": "<p>Plants turn light into sugar.</p>"}]
     }
 }}
 <div class="pl-lobby">
@@ -43,4 +46,16 @@
             <a class="btn btn-primary btn-lg" href="{{playurl}}">{{#str}} play, mod_playerpile {{/str}}</a>
         {{/canplay}}
     {{/complete}}
+    {{#shelf.0}}
+        <section class="pl-shelf" aria-labelledby="pl-shelf-title">
+            <h3 id="pl-shelf-title" class="h5">{{#str}} shelf, mod_playerpile {{/str}}</h3>
+            <p class="small">{{#str}} shelf_intro, mod_playerpile {{/str}}</p>
+            {{#shelf}}
+                <details class="pl-shelf-card">
+                    <summary>{{title}}</summary>
+                    <div class="pl-shelf-content">{{{content}}}</div>
+                </details>
+            {{/shelf}}
+        </section>
+    {{/shelf.0}}
 </div>

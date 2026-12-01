@@ -112,7 +112,32 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
             'timemodified',
         ]);
 
-        // The bank comes before the attempts, so its mappings exist when a drawn question is restored.
+        // The information cards, content like the bank.
+        $cards = new backup_nested_element('cards');
+        $card = new backup_nested_element('card', ['id'], [
+            'title',
+            'content',
+            'contentformat',
+            'cardlevel',
+            'cardphase',
+            'sortorder',
+            'addedby',
+            'timecreated',
+            'timemodified',
+        ]);
+        // Every column of playerpile_attempt_cards except id and attemptid.
+        $openeds = new backup_nested_element('openedcards');
+        $opened = new backup_nested_element('openedcard', ['id'], [
+            'cardid',
+            'eventoffset',
+            'timeviewed',
+            'timecreated',
+            'timemodified',
+        ]);
+
+        // The bank and the cards come before the attempts, so their mappings exist when an attempt's rows are restored.
+        $playerpile->add_child($cards);
+        $cards->add_child($card);
         $playerpile->add_child($bankquestions);
         $bankquestions->add_child($bankquestion);
         $bankquestion->add_child($bankanswers);
@@ -121,19 +146,25 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
         $attempts->add_child($attempt);
         $attempt->add_child($drawns);
         $drawns->add_child($drawn);
+        $attempt->add_child($openeds);
+        $openeds->add_child($opened);
 
         $playerpile->set_source_table('playerpile', ['id' => backup::VAR_ACTIVITYID]);
         $bankquestion->set_source_table('playerpile_questions', ['playerpileid' => backup::VAR_ACTIVITYID], 'id ASC');
         $bankanswer->set_source_table('playerpile_question_answers', ['questionid' => backup::VAR_PARENTID], 'id ASC');
+        $card->set_source_table('playerpile_cards', ['playerpileid' => backup::VAR_ACTIVITYID], 'id ASC');
         if ($this->get_setting_value('userinfo')) {
             $attempt->set_source_table('playerpile_attempts', ['playerpileid' => backup::VAR_PARENTID], 'id ASC');
             $drawn->set_source_table('playerpile_attempt_questions', ['attemptid' => backup::VAR_PARENTID], 'id ASC');
+            $opened->set_source_table('playerpile_attempt_cards', ['attemptid' => backup::VAR_PARENTID], 'id ASC');
         }
         $attempt->annotate_ids('user', 'userid');
         $bankquestion->annotate_ids('user', 'addedby');
+        $card->annotate_ids('user', 'addedby');
         $playerpile->annotate_files('mod_playerpile', 'intro', null);
         $bankquestion->annotate_files('mod_playerpile', 'questiontext', 'id');
         $bankanswer->annotate_files('mod_playerpile', 'answertext', 'id');
+        $card->annotate_files('mod_playerpile', 'card', 'id');
 
         return $this->prepare_activity_structure($playerpile);
     }

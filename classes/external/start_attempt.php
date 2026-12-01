@@ -108,6 +108,7 @@ class start_attempt extends external_api {
                     new external_value(PARAM_ALPHA, 'Help blocked by a wrong answer until the end of the phase')
                 ),
                 'pendingquestions' => new external_value(PARAM_INT, 'Question trios still waiting for their question'),
+                'pendingbooks' => new external_value(PARAM_INT, 'Book trios still waiting for their card'),
             ], 'State the events alone do not rebuild', VALUE_OPTIONAL),
             'events' => event_log::structure(),
         ]);

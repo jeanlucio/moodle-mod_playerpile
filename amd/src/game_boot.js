@@ -33,16 +33,18 @@ define([
     'core/notification',
     'core/str',
     'core/toast',
+    'core/modal',
     'core/modal_save_cancel',
     'core/modal_events',
+    'core/templates',
     'mod_playerpile/stage/stage',
     'mod_playerpile/stage/runtime',
     'mod_playerpile/stage/sound',
     'mod_playerpile/engine/pile_rules',
     'mod_playerpile/board_view',
     'mod_playerpile/question_modal',
-], (Ajax, Notification, Str, Toast, ModalSaveCancel, ModalEvents, Stage, RuntimeModule, Sound, PileRulesModule, BoardView,
-    QuestionModal) => {
+], (Ajax, Notification, Str, Toast, Modal, ModalSaveCancel, ModalEvents, Templates, Stage, RuntimeModule, Sound,
+    PileRulesModule, BoardView, QuestionModal) => {
     'use strict';
 
     // Common figures in the order a level adds them (the first six are the most distinct); 100 and 101 are specials.
@@ -50,6 +52,7 @@ define([
         'coin', 'drumstick', 'axe', 'hourglass', 'quill', 'staff', 'shield'];
     const SPECIALS = {'100': 'question', '101': 'book'};
     const QUESTION = 100;
+    const BOOK = 101;
     const SAVE_EVERY_MS = 10000;
     const SAVE_EVERY_EVENTS = 20;
     // The help bar; the second chance is offered when the tray is full instead.
@@ -224,6 +227,7 @@ define([
             credits,
             blocked: new Set(data.state.blocked),
             pending: data.state.pendingquestions,
+            books: data.state.pendingbooks,
             secondchanceused: false,
             busy: false,
             over: false,
@@ -373,6 +377,42 @@ define([
         };
 
         /**
+         * Opens the cards of the book trios not served yet, one dialog each.
+         *
+         * @return {Promise<boolean>} False when an error ended the game.
+         */
+        const openCards = async() => {
+            while (state.books > 0) {
+                let card;
+                try {
+                    card = await call('open_card', {
+                        cmid,
+                        attemptid: data.attemptid,
+                        eventoffset: state.sent,
+                        events: state.events.slice(state.sent),
+                    });
+                } catch (error) {
+                    state.over = true;
+                    await fail(error);
+                    return false;
+                }
+                state.sent = card.eventoffset;
+                state.books--;
+                const {html, js} = await Templates.renderForPromise('mod_playerpile/card_modal', {content: card.content});
+                const modal = await Modal.create({title: card.title, body: html, removeOnClose: true, isVerticallyCentered: true});
+                Templates.runTemplateJS(js);
+                await new Promise(resolve => {
+                    const root = modal.getRoot()[0];
+                    modal.getRoot().on(ModalEvents.hidden, () => resolve());
+                    root.querySelector('[data-action="pl-card-close"]').addEventListener('click', () => modal.hide());
+                    modal.show();
+                    root.querySelector('.pl-card-content').focus();
+                });
+            }
+            return true;
+        };
+
+        /**
          * Pays for a help: a help already paid by an answer, else a free help, else a question. Resolves with how it
          * was paid ('answer' or 'free'), or null when it was not (closed, wrong answer, error).
          *
@@ -494,6 +534,11 @@ define([
         const afterMove = async trio => {
             if (trio === QUESTION) {
                 state.pending++;
+            } else if (trio === BOOK) {
+                state.books++;
+            }
+            if (state.books > 0 && !await openCards()) {
+                return;
             }
             if (state.pending > 0 && !await askTileQuestions()) {
                 return;

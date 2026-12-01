@@ -58,5 +58,9 @@ echo $OUTPUT->render_from_template('mod_playerpile/lobby', [
     'progress' => $next ? get_string('nextphaselabel', 'mod_playerpile', (object)$next) : '',
     'canplay' => has_capability('mod/playerpile:play', $context),
     'playurl' => (new moodle_url('/mod/playerpile/play.php', ['id' => $cm->id]))->out(false),
+    'shelf' => array_values(array_map(
+        fn(stdClass $card): array => \mod_playerpile\local\card_repository::export($card, $context),
+        \mod_playerpile\local\card_repository::shelf((int)$instance->id, (int)$USER->id)
+    )),
 ]);
 echo $OUTPUT->footer();

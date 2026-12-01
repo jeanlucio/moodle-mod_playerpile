@@ -103,12 +103,15 @@ function playerpile_delete_instance(int $id): bool {
         return false;
     }
 
-    $DB->delete_records_select(
-        'playerpile_attempt_questions',
-        'attemptid IN (SELECT id FROM {playerpile_attempts} WHERE playerpileid = :ppid)',
-        ['ppid' => $id]
-    );
+    foreach (['playerpile_attempt_questions', 'playerpile_attempt_cards'] as $table) {
+        $DB->delete_records_select(
+            $table,
+            'attemptid IN (SELECT id FROM {playerpile_attempts} WHERE playerpileid = :ppid)',
+            ['ppid' => $id]
+        );
+    }
     $DB->delete_records('playerpile_attempts', ['playerpileid' => $id]);
+    $DB->delete_records('playerpile_cards', ['playerpileid' => $id]);
     $DB->delete_records_select(
         'playerpile_question_answers',
         'questionid IN (SELECT id FROM {playerpile_questions} WHERE playerpileid = :ppid)',
@@ -153,12 +156,14 @@ function playerpile_reset_userdata(stdClass $data): array {
     if (empty($data->reset_playerpile_attempts)) {
         return [];
     }
-    $DB->delete_records_select(
-        'playerpile_attempt_questions',
-        'attemptid IN (SELECT a.id FROM {playerpile_attempts} a JOIN {playerpile} p ON p.id = a.playerpileid
-                        WHERE p.course = :courseid)',
-        ['courseid' => $data->courseid]
-    );
+    foreach (['playerpile_attempt_questions', 'playerpile_attempt_cards'] as $table) {
+        $DB->delete_records_select(
+            $table,
+            'attemptid IN (SELECT a.id FROM {playerpile_attempts} a JOIN {playerpile} p ON p.id = a.playerpileid
+                            WHERE p.course = :courseid)',
+            ['courseid' => $data->courseid]
+        );
+    }
     $DB->delete_records_select(
         'playerpile_attempts',
         'playerpileid IN (SELECT id FROM {playerpile} WHERE course = :courseid)',
@@ -195,7 +200,7 @@ function playerpile_get_coursemodule_info(stdClass $coursemodule): cached_cm_inf
 }
 
 /**
- * Adds the question bank link to the activity administration navigation.
+ * Adds the question bank and information cards links to the activity administration navigation.
  *
  * @param settings_navigation $settings The settings navigation object.
  * @param navigation_node $node The node to add the link to.
@@ -209,16 +214,22 @@ function playerpile_extend_settings_navigation(settings_navigation $settings, na
             new moodle_url('/mod/playerpile/managequestions.php', ['id' => $cm->id])
         );
     }
+    if (has_capability('mod/playerpile:managecards', $cm->context)) {
+        $node->add(
+            get_string('managecards', 'mod_playerpile'),
+            new moodle_url('/mod/playerpile/managecards.php', ['id' => $cm->id])
+        );
+    }
 }
 
 /**
- * Serves a file embedded in a question's or an answer's text (manual entries and bank imports).
+ * Serves a file embedded in a question's or an answer's text, or in an information card.
  *
  * @param stdClass $course Course object.
  * @param stdClass $cm Course module object.
  * @param context $context Module context.
- * @param string $filearea File area: questiontext or answertext.
- * @param array $args Extra arguments; $args[0] is the item id (question id or answer id).
+ * @param string $filearea File area: questiontext, answertext or card.
+ * @param array $args Extra arguments; $args[0] is the item id (question, answer or card id).
  * @param bool $forcedownload Whether to force download.
  * @param array $options Additional options.
  * @return bool False if the file was not found or is not servable.
@@ -241,7 +252,7 @@ function playerpile_pluginfile(
     if (!has_capability('mod/playerpile:view', $context)) {
         return false;
     }
-    if ($filearea !== 'questiontext' && $filearea !== 'answertext') {
+    if (!in_array($filearea, ['questiontext', 'answertext', 'card'], true)) {
         return false;
     }
 
@@ -249,6 +260,8 @@ function playerpile_pluginfile(
     // The item must belong to this activity: a raw item id from the URL is never trusted on its own.
     if ($filearea === 'questiontext') {
         $owns = $DB->record_exists('playerpile_questions', ['id' => $itemid, 'playerpileid' => $cm->instance]);
+    } else if ($filearea === 'card') {
+        $owns = $DB->record_exists('playerpile_cards', ['id' => $itemid, 'playerpileid' => $cm->instance]);
     } else {
         $owns = $DB->record_exists_sql(
             "SELECT 1

@@ -1,0 +1,72 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_playerpile/managecards
+
+    The list of information cards on managecards.php.
+
+    Context variables required for this template:
+    * addurl - URL to add a card.
+    * cards - Cards: title, preview, placement, editurl, deleteurl.
+    * hascards - Whether there is any card.
+    * nobooks - Whether the activity deals no book trio (booktrios = 0).
+    * backurl - URL of the activity page.
+
+    Example context (json):
+    {
+        "addurl": "https://example.com/mod/playerpile/managecards.php?id=1&action=edit",
+        "cards": [{"title": "Photosynthesis", "preview": "Plants turn light into...", "placement": "Any level and phase",
+            "editurl": "#", "deleteurl": "#"}],
+        "hascards": true,
+        "nobooks": false,
+        "backurl": "https://example.com/mod/playerpile/view.php?id=1"
+    }
+}}
+<div class="pl-cards">
+    <p>{{#str}} managecards_intro, mod_playerpile {{/str}}</p>
+    {{#nobooks}}
+        <div class="alert alert-warning">{{#str}} nobooktrios, mod_playerpile {{/str}}</div>
+    {{/nobooks}}
+    <p><a class="btn btn-primary" href="{{addurl}}">{{#str}} addcard, mod_playerpile {{/str}}</a></p>
+    {{#hascards}}
+        <table class="table table-striped generaltable">
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} cardtitle, mod_playerpile {{/str}}</th>
+                    <th scope="col">{{#str}} questionplacement, mod_playerpile {{/str}}</th>
+                    <th scope="col">{{#str}} actions {{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#cards}}
+                    <tr>
+                        <td><strong>{{title}}</strong><br><span class="small">{{preview}}</span></td>
+                        <td>{{placement}}</td>
+                        <td class="text-nowrap">
+                            <a class="btn btn-sm btn-outline-secondary" href="{{editurl}}">{{#str}} edit {{/str}}</a>
+                            <a class="btn btn-sm btn-outline-danger" href="{{deleteurl}}">{{#str}} delete {{/str}}</a>
+                        </td>
+                    </tr>
+                {{/cards}}
+            </tbody>
+        </table>
+    {{/hascards}}
+    {{^hascards}}
+        <p>{{#str}} nocardsyet, mod_playerpile {{/str}}</p>
+    {{/hascards}}
+    <p><a class="btn btn-secondary" href="{{backurl}}">{{#str}} back {{/str}}</a></p>
+</div>
