@@ -25,6 +25,14 @@
         <FIELD NAME="gradepass" TYPE="number" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" DECIMALS="5" COMMENT="Grade to pass, also applied on the grade item"/>
         <FIELD NAME="completionphases" TYPE="int" LENGTH="5" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Custom completion rule: phases to win; 0 = rule off"/>
         <FIELD NAME="questioncategory" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Last Moodle question bank category id imported from via managequestions.php; 0 = none imported yet"/>
+        <FIELD NAME="hud_win_grant_item" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="PlayerHUD item granted for each phase won; 0 = off"/>
+        <FIELD NAME="hud_win_grant_qty" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Units of hud_win_grant_item granted per phase won"/>
+        <FIELD NAME="hud_retry_cost_item" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="PlayerHUD item spent for one more defeat once the limit is reached; 0 = off"/>
+        <FIELD NAME="hud_retry_cost_qty" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Units of hud_retry_cost_item spent per defeat bought"/>
+        <FIELD NAME="hud_hint_item" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="PlayerHUD item spent to see the hint of an open question; 0 = off"/>
+        <FIELD NAME="hud_hint_qty" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Units of hud_hint_item spent per hint"/>
+        <FIELD NAME="hud_help_item" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="PlayerHUD item spent to pay for a help instead of a question; 0 = off"/>
+        <FIELD NAME="hud_help_qty" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Units of hud_help_item spent per help"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>
@@ -162,6 +170,28 @@
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
         <KEY NAME="attemptid" TYPE="foreign" FIELDS="attemptid" REFTABLE="playerpile_attempts" REFFIELDS="id"/>
         <KEY NAME="cardid" TYPE="foreign" FIELDS="cardid" REFTABLE="playerpile_cards" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="playerpile_hud_spends" COMMENT="PlayerHUD items a student spent in the activity: a help, a question hint or one more defeat">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="playerpileid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Student who spent the item"/>
+        <FIELD NAME="purpose" TYPE="char" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="help, hint or retry"/>
+        <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Attempt of a help or a hint; null for a retry"/>
+        <FIELD NAME="booster" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="The help paid, for purpose help"/>
+        <FIELD NAME="attemptquestionid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="The drawn question whose hint was bought, for purpose hint"/>
+        <FIELD NAME="eventoffset" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Events accepted when a help was bought: where it sits in the replay"/>
+        <FIELD NAME="itemid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="PlayerHUD item spent"/>
+        <FIELD NAME="qty" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Units spent"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="playerpileid" TYPE="foreign" FIELDS="playerpileid" REFTABLE="playerpile" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+        <KEY NAME="attemptid" TYPE="foreign" FIELDS="attemptid" REFTABLE="playerpile_attempts" REFFIELDS="id"/>
+        <KEY NAME="attemptquestionid" TYPE="foreign" FIELDS="attemptquestionid" REFTABLE="playerpile_attempt_questions" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
   </TABLES>

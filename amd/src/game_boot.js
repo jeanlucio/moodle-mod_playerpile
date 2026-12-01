@@ -68,7 +68,8 @@ define([
         'announcetrio', 'announceundo', 'board', 'boardkeys', 'howto', 'notfree', 'traycontents', 'trayempty',
         'answerforsecondchance', 'backtolobby', 'blockedtile', 'campaigncomplete', 'coveredtile',
         'endphase', 'error', 'freehelpgained', 'freehelps', 'help_extraslot', 'help_hint', 'help_shuffle', 'help_undo',
-        'helpblocked', 'helpblockednow', 'helpquestiontitle', 'helps', 'levelphase', 'nextphase', 'noattemptsleft',
+        'helpblocked', 'helpblockednow', 'helpitemanswer', 'helpitemoffer', 'helpitempay', 'helpquestiontitle', 'helps',
+        'hintbuy', 'levelphase', 'nextphase', 'noattemptsleft',
         'nohint', 'phaselost', 'phaselostbody', 'phasewon', 'phasewonbody', 'questiontitle', 'answerright', 'answerwrong',
         'secondchanceask', 'secondchanceoffer', 'secondchancetitle', 'sound', 'tray', 'trayslot', 'trayslotlocked',
         'traystate', 'tryagain', 'usesecondchance',
@@ -107,6 +108,31 @@ define([
             });
             modal.show();
         });
+    };
+
+    /**
+     * Fills the {$a->qty}, {$a->item} and {$a->have} of a string with the price of a PlayerHUD item.
+     *
+     * @param {string} text The string.
+     * @param {object} cost The price.
+     * @param {string} cost.item The item, plain text.
+     * @param {number} cost.qty Units it costs.
+     * @param {number} cost.have Units the student holds.
+     * @return {string} Plain text.
+     */
+    const priced = (text, {item, qty, have}) => text.replace('{$a->qty}', qty).replace('{$a->item}', item)
+        .replace('{$a->have}', have);
+
+    /**
+     * The HTML of a text node: plain text (an item name the teacher typed) for a dialog that takes HTML.
+     *
+     * @param {string} text Plain text.
+     * @return {string}
+     */
+    const asHtml = text => {
+        const span = document.createElement('span');
+        span.textContent = text;
+        return span.outerHTML;
     };
 
     /**
@@ -351,6 +377,55 @@ define([
         };
 
         /**
+         * Labels of the question dialog, with the price of its hint when it can be bought with a PlayerHUD item.
+         *
+         * @param {object} question From draw_question.
+         * @return {object}
+         */
+        const questionStrings = question => ({
+            right: strings.answerright,
+            wrong: strings.answerwrong,
+            error: strings.error,
+            hintbuy: question.hintcost ? priced(strings.hintbuy, question.hintcost) : '',
+        });
+
+        /**
+         * Offers to pay a help with the activity's PlayerHUD item instead of a question, when the student holds enough.
+         * Resolves with true when bought, false when the student prefers the question, null after an error.
+         *
+         * @param {string} key The help.
+         * @return {Promise<boolean|null>}
+         */
+        const buyHelp = async key => {
+            const cost = data.helpcost;
+            if (!cost || cost.have < cost.qty) {
+                return false;
+            }
+            const pay = await ask(strings[`help_${key}`], asHtml(priced(strings.helpitemoffer, cost)), strings.helpitempay,
+                strings.helpitemanswer);
+            if (!pay) {
+                return false;
+            }
+            try {
+                const result = await call('buy_help', {
+                    cmid,
+                    attemptid: data.attemptid,
+                    eventoffset: state.sent,
+                    events: state.events.slice(state.sent),
+                    booster: key,
+                });
+                state.sent = result.eventoffset;
+                cost.have = result.have;
+            } catch (error) {
+                state.over = true;
+                await fail(error);
+                return null;
+            }
+            state.credits[key] = (state.credits[key] || 0) + 1;
+            return true;
+        };
+
+        /**
          * Asks the questions of the question trios not served yet; a right answer earns a free help.
          *
          * @return {Promise<boolean>} False when an error ended the game.
@@ -362,7 +437,7 @@ define([
                     return false;
                 }
                 const result = await QuestionModal.ask({cmid, attemptid: data.attemptid, question, title: strings.questiontitle,
-                    strings: {right: strings.answerright, wrong: strings.answerwrong}, closable: false});
+                    strings: questionStrings(question), closable: false});
                 if (result && result.error) {
                     state.over = true;
                     await fail(result.error);
@@ -421,8 +496,9 @@ define([
         };
 
         /**
-         * Pays for a help: a help already paid by an answer, else a free help, else a question. Resolves with how it
-         * was paid ('answer' or 'free'), or null when it was not (closed, wrong answer, error).
+         * Pays for a help: a help already paid, else a free help, else the PlayerHUD item, else a question. Resolves
+         * with how it was paid ('answer' for a help paid in advance, by a right answer or the item, or 'free'), or null
+         * when it was not (closed, wrong answer, error).
          *
          * @param {string} key The help.
          * @return {Promise<string|null>}
@@ -434,13 +510,20 @@ define([
             if (state.free > 0) {
                 return 'free';
             }
+            const bought = await buyHelp(key);
+            if (bought === null) {
+                return null;
+            }
+            if (bought) {
+                return 'answer';
+            }
             const question = await draw('booster', key);
             if (!question) {
                 return null;
             }
             const title = strings.helpquestiontitle.replace('{$a}', strings[`help_${key}`]);
             const result = await QuestionModal.ask({cmid, attemptid: data.attemptid, question, title,
-                strings: {right: strings.answerright, wrong: strings.answerwrong}});
+                strings: questionStrings(question)});
             if (result && result.error) {
                 state.over = true;
                 await fail(result.error);

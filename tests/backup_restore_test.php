@@ -29,6 +29,7 @@ use core_courseformat\local\cmactions;
 use mod_playerpile\local\attempt_manager;
 use mod_playerpile\local\layout_repository;
 use mod_playerpile\local\questions_repository;
+use mod_playerpile\tests\playerhud_fixture;
 
 /**
  * Tests that backup and restore, and "Duplicate", carry the settings, the question bank, the information cards with
@@ -40,6 +41,8 @@ use mod_playerpile\local\questions_repository;
  * @covers \backup_playerpile_activity_task
  */
 final class backup_restore_test extends \advanced_testcase {
+    use playerhud_fixture;
+
     /** @var string[] Settings checked after a restore. */
     private const SETTINGS = ['name', 'startlevel', 'endlevel', 'questiontrios', 'booktrios', 'freeboosters', 'secondchance',
         'hints', 'questionhints', 'maxattempts', 'considererrors', 'grade', 'gradepass'];
@@ -298,5 +301,90 @@ final class backup_restore_test extends \advanced_testcase {
         ));
         $this->assertSame(1, $DB->count_records('playerpile_cards', ['playerpileid' => $copy]));
         $this->assertSame(0, $DB->count_records('playerpile_attempts', ['playerpileid' => $copy]));
+    }
+
+    /**
+     * A full course restore points the PlayerHUD resources at the restored block's items and brings the students'
+     * spends, tied to the restored attempt and question; a duplicate in the same course keeps the same items.
+     *
+     * @return void
+     */
+    public function test_playerhud_items_and_spends(): void {
+        global $DB;
+        $this->require_playerhud();
+        [$course, $playerpile, , $student, $old] = $this->make_course();
+        $block = $this->add_playerhud_block($course);
+        $names = ['hud_win_grant_item' => 'Prize', 'hud_retry_cost_item' => 'Ticket', 'hud_hint_item' => 'Lamp',
+            'hud_help_item' => 'Potion'];
+        $items = [];
+        foreach ($names as $field => $name) {
+            $items[$field] = $this->add_playerhud_item($block, $name);
+            $DB->set_field('playerpile', $field, $items[$field], ['id' => $playerpile->id]);
+        }
+        $drawnid = (int)$DB->get_field('playerpile_attempt_questions', 'id', ['attemptid' => $old['attempt']]);
+        $now = time();
+        $spends = [
+            ['purpose' => 'help', 'attemptid' => $old['attempt'], 'booster' => 'undo', 'eventoffset' => 3,
+                'itemid' => $items['hud_help_item']],
+            ['purpose' => 'hint', 'attemptid' => $old['attempt'], 'attemptquestionid' => $drawnid,
+                'itemid' => $items['hud_hint_item']],
+            ['purpose' => 'retry', 'itemid' => $items['hud_retry_cost_item']],
+        ];
+        foreach ($spends as $spend) {
+            $DB->insert_record('playerpile_hud_spends', (object)($spend + ['playerpileid' => $playerpile->id,
+                'userid' => $student->id, 'qty' => 2, 'timecreated' => $now]));
+        }
+
+        $newcourse = $this->backup_and_restore($course);
+
+        $restored = $DB->get_record('playerpile', ['course' => $newcourse->id], '*', MUST_EXIST);
+        $newblock = (int)$DB->get_field_sql(
+            "SELECT bi.id FROM {block_instances} bi JOIN {context} ctx ON ctx.id = bi.parentcontextid
+              WHERE bi.blockname = 'playerhud' AND ctx.contextlevel = :level AND ctx.instanceid = :courseid",
+            ['level' => CONTEXT_COURSE, 'courseid' => $newcourse->id]
+        );
+        $newitems = $DB->get_records_menu('block_playerhud_items', ['blockinstanceid' => $newblock], '', 'name, id');
+        foreach ($names as $field => $name) {
+            $this->assertEquals($newitems[$name], $restored->$field, $field);
+            $this->assertNotEquals($items[$field], $restored->$field, $field);
+        }
+        $attempt = $DB->get_record('playerpile_attempts', ['playerpileid' => $restored->id], '*', MUST_EXIST);
+        $drawn = $DB->get_record('playerpile_attempt_questions', ['attemptid' => $attempt->id], '*', MUST_EXIST);
+        $spends = $DB->get_records('playerpile_hud_spends', ['playerpileid' => $restored->id], 'purpose');
+        $this->assertCount(3, $spends);
+        $bypurpose = array_column(array_values($spends), null, 'purpose');
+        $this->assertEquals($attempt->id, $bypurpose['help']->attemptid);
+        $this->assertSame(['undo', 3], [$bypurpose['help']->booster, (int)$bypurpose['help']->eventoffset]);
+        $this->assertEquals($newitems['Potion'], $bypurpose['help']->itemid);
+        $this->assertEquals($drawn->id, $bypurpose['hint']->attemptquestionid);
+        $this->assertNull($bypurpose['retry']->attemptid);
+        $this->assertEquals($student->id, $bypurpose['retry']->userid);
+        $this->assertSame(1, \mod_playerpile\local\hud_shop::retries_bought($restored, (int)$student->id));
+
+        $cm = get_coursemodule_from_instance('playerpile', $playerpile->id, $course->id, false, MUST_EXIST);
+        $newcm = method_exists(cmactions::class, 'duplicate')
+            ? (new cmactions($course))->duplicate($cm->id) : duplicate_module($course, $cm);
+        $copy = $DB->get_record('playerpile', ['id' => $newcm->instance], '*', MUST_EXIST);
+        foreach ($items as $field => $itemid) {
+            $this->assertEquals($itemid, $copy->$field, $field);
+        }
+    }
+
+    /**
+     * An item of another course's PlayerHUD block is dropped on restore: item ids are one site-wide sequence.
+     *
+     * @return void
+     */
+    public function test_playerhud_item_of_another_course_is_dropped(): void {
+        global $DB;
+        $this->require_playerhud();
+        [$course, $playerpile] = $this->make_course();
+        $this->add_playerhud_block($course);
+        $foreign = $this->add_playerhud_item($this->add_playerhud_block($this->getDataGenerator()->create_course()), 'X');
+        $DB->set_field('playerpile', 'hud_help_item', $foreign, ['id' => $playerpile->id]);
+
+        $newcourse = $this->backup_and_restore($course, false);
+
+        $this->assertSame(0, (int)$DB->get_field('playerpile', 'hud_help_item', ['course' => $newcourse->id]));
     }
 }

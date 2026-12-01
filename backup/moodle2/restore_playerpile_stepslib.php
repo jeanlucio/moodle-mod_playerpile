@@ -47,6 +47,7 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
                 'playerpile_openedcard',
                 '/activity/playerpile/attempts/attempt/openedcards/openedcard'
             );
+            $paths[] = new restore_path_element('playerpile_hudspend', '/activity/playerpile/hudspends/hudspend');
         }
 
         // The generic '/activity' path added here registers the old-to-new context mapping.
@@ -70,6 +71,9 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
         $data->course = $this->get_courseid();
         // Core's question bank restore maps the category when it was part of the backup; otherwise none is linked.
         $data->questioncategory = (int)$this->get_mappingid('question_category', $data->questioncategory ?? 0, 0);
+        foreach (['hud_win_grant_item', 'hud_retry_cost_item', 'hud_hint_item', 'hud_help_item'] as $field) {
+            $data->$field = $this->resolve_hud_item((int)($data->$field ?? 0));
+        }
         $data->timecreated = $this->apply_date_offset($data->timecreated);
         $data->timemodified = $this->apply_date_offset($data->timemodified);
 
@@ -179,6 +183,7 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
         global $DB;
 
         $data = (object)$data;
+        $oldid = $data->id;
         $data->attemptid = $this->get_new_parentid('playerpile_attempt');
         $data->questionid = $this->get_mappingid('playerpile_bankquestion', $data->questionid);
         if (!$data->attemptid || !$data->questionid) {
@@ -188,7 +193,8 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
         $data->timeanswered = $data->timeanswered ? $this->apply_date_offset($data->timeanswered) : 0;
         $data->timecreated = $this->apply_date_offset($data->timecreated);
         $data->timemodified = $this->apply_date_offset($data->timemodified);
-        $DB->insert_record('playerpile_attempt_questions', $data);
+        $newitemid = $DB->insert_record('playerpile_attempt_questions', $data);
+        $this->set_mapping('playerpile_drawnquestion', $oldid, $newitemid);
     }
 
     /**
@@ -229,6 +235,75 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
         $data->timecreated = $this->apply_date_offset($data->timecreated);
         $data->timemodified = $this->apply_date_offset($data->timemodified);
         $DB->insert_record('playerpile_attempt_cards', $data);
+    }
+
+    /**
+     * Restores a PlayerHUD spend of a restored student, pointing at the restored attempt and question.
+     *
+     * A spend tied to an attempt or a question that was not restored is skipped: a help bought would otherwise be
+     * read by the replay of no attempt. The item id is resolved like the activity's settings, and stays as it was when
+     * no item applies, since it only records what was spent.
+     *
+     * @param array|object $data XML data for this element.
+     * @return void
+     */
+    protected function process_playerpile_hudspend(array|object $data): void {
+        global $DB;
+
+        $data = (object)$data;
+        $data->playerpileid = $this->get_new_parentid('playerpile');
+        $data->userid = $this->get_mappingid('user', $data->userid);
+        if (!$data->userid) {
+            return;
+        }
+        if (!empty($data->attemptid)) {
+            $data->attemptid = $this->get_mappingid('playerpile_attempt', $data->attemptid);
+            if (!$data->attemptid) {
+                return;
+            }
+        } else {
+            $data->attemptid = null;
+        }
+        if (!empty($data->attemptquestionid)) {
+            $data->attemptquestionid = $this->get_mappingid('playerpile_drawnquestion', $data->attemptquestionid);
+            if (!$data->attemptquestionid) {
+                return;
+            }
+        } else {
+            $data->attemptquestionid = null;
+        }
+        $data->itemid = $this->resolve_hud_item((int)$data->itemid) ?: (int)$data->itemid;
+        $data->timecreated = $this->apply_date_offset($data->timecreated);
+        $DB->insert_record('playerpile_hud_spends', $data);
+    }
+
+    /**
+     * The PlayerHUD item a restored activity should point at, or 0 when none applies.
+     *
+     * In order: (1) the playerhud_item mapping, when the PlayerHUD block came in the same restore (block_playerhud's
+     * restore task runs before the activities'); (2) the same id, when it belongs to the destination course's own
+     * block ("Duplicate", which never restores the block); (3) otherwise 0, since item ids are one site-wide sequence
+     * and the id would point at another course's item. Same rule as mod_playerpuzzle.
+     *
+     * @param int $oldid Backed-up item id, 0 when not set.
+     * @return int
+     */
+    private function resolve_hud_item(int $oldid): int {
+        if ($oldid <= 0) {
+            return 0;
+        }
+        $mapped = $this->get_mappingid('playerhud_item', $oldid);
+        if ($mapped) {
+            return (int)$mapped;
+        }
+        if (!\mod_playerpile\local\hud_service::is_installed()) {
+            return 0;
+        }
+        $blockinstanceid = \mod_playerpile\local\hud_service::get_block_instance_id($this->get_courseid());
+        if ($blockinstanceid === null) {
+            return 0;
+        }
+        return \block_playerhud\local\external_items::belongs_to_instance($oldid, $blockinstanceid) ? $oldid : 0;
     }
 
     #[\Override]

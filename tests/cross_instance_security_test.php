@@ -26,6 +26,8 @@
 namespace mod_playerpile;
 
 use mod_playerpile\external\answer_question;
+use mod_playerpile\external\buy_help;
+use mod_playerpile\external\buy_question_hint;
 use mod_playerpile\external\draw_question;
 use mod_playerpile\external\finish_attempt;
 use mod_playerpile\external\open_card;
@@ -45,6 +47,8 @@ use mod_playerpile\local\questions_repository;
  * @covers \mod_playerpile\external\draw_question
  * @covers \mod_playerpile\external\answer_question
  * @covers \mod_playerpile\external\open_card
+ * @covers \mod_playerpile\external\buy_help
+ * @covers \mod_playerpile\external\buy_question_hint
  * @covers \mod_playerpile\local\attempt_manager
  * @covers \mod_playerpile\local\question_service
  * @covers \mod_playerpile\local\card_repository
@@ -129,6 +133,8 @@ final class cross_instance_security_test extends \advanced_testcase {
             'finish_attempt' => fn(int $cmid) => finish_attempt::execute($cmid, $id, 0, []),
             'draw_question' => fn(int $cmid) => draw_question::execute($cmid, $id, 0, [], 'tile'),
             'open_card' => fn(int $cmid) => open_card::execute($cmid, $id, 0, []),
+            'buy_help' => fn(int $cmid) => buy_help::execute($cmid, $id, 0, [], 'shuffle'),
+            'buy_question_hint' => fn(int $cmid) => buy_question_hint::execute($cmid, $id, 1),
         ];
 
         foreach ($calls as $name => $call) {
@@ -140,7 +146,8 @@ final class cross_instance_security_test extends \advanced_testcase {
     }
 
     /**
-     * A drawn question can be answered only in its own attempt, and only with one of its own answers.
+     * A drawn question can be answered, or its hint bought, only in its own attempt, and only with one of its own
+     * answers.
      *
      * @return void
      */
@@ -159,6 +166,9 @@ final class cross_instance_security_test extends \advanced_testcase {
         $this->assertSame('questionnotopen', self::refusal(
             fn() => answer_question::execute($a['cmid'], (int)$theirs->id, $drawnid, $a['right'])
         ), 'another student answering this question');
+        $this->assertSame('questionnotopen', self::refusal(
+            fn() => buy_question_hint::execute($a['cmid'], (int)$theirs->id, $drawnid)
+        ), "another student buying this question's hint");
 
         $this->setUser($this->student);
         $this->assertSame('attemptgone', self::refusal(

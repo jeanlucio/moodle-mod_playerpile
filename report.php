@@ -65,11 +65,12 @@ $rows = report_service::rows($instance, array_keys($users));
 $total = report_service::total_phases($instance);
 
 $data = [];
+$spent = false;
 foreach ($users as $user) {
     $row = $rows[(int)$user->id];
     if (!$row['next']) {
         $current = get_string('report_complete', 'mod_playerpile');
-    } else if ((int)$instance->maxattempts > 0 && $row['losses'] >= (int)$instance->maxattempts) {
+    } else if ((int)$instance->maxattempts > 0 && $row['losses'] >= (int)$instance->maxattempts + $row['retries']) {
         $current = get_string('report_ended', 'mod_playerpile', get_string('levelphase', 'mod_playerpile', (object)$row['next']));
     } else {
         $current = get_string('levelphase', 'mod_playerpile', (object)$row['next']);
@@ -89,8 +90,13 @@ foreach ($users as $user) {
         ]) : '-',
         'helps' => array_values(array_map(fn(int $count): array => ['count' => $count], $row['helps'])),
         'cards' => $row['cards'],
+        'spent' => $row['spent'],
     ];
+    $spent = $spent || $row['spent'] > 0;
 }
+// The column of PlayerHUD items spent shows when the activity can charge one, or once someone has.
+$hashud = $spent || (int)$instance->hud_retry_cost_item > 0 || (int)$instance->hud_hint_item > 0
+    || (int)$instance->hud_help_item > 0;
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('report', 'mod_playerpile'), 3);
@@ -99,5 +105,6 @@ echo $OUTPUT->render_from_template('mod_playerpile/report', [
     'helpnames' => array_map(fn(string $b): array => ['name' => get_string("help_{$b}", 'mod_playerpile')], replay::BOOSTERS),
     'rows' => $data,
     'hasrows' => !empty($data),
+    'hashud' => $hashud,
 ]);
 echo $OUTPUT->footer();

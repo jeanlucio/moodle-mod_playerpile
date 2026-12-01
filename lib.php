@@ -133,6 +133,7 @@ function playerpile_delete_instance(int $id): bool {
             ['ppid' => $id]
         );
     }
+    $DB->delete_records('playerpile_hud_spends', ['playerpileid' => $id]);
     $DB->delete_records('playerpile_attempts', ['playerpileid' => $id]);
     $DB->delete_records('playerpile_cards', ['playerpileid' => $id]);
     $DB->delete_records_select(
@@ -187,11 +188,14 @@ function playerpile_reset_userdata(stdClass $data): array {
             ['courseid' => $data->courseid]
         );
     }
-    $DB->delete_records_select(
-        'playerpile_attempts',
-        'playerpileid IN (SELECT id FROM {playerpile} WHERE course = :courseid)',
-        ['courseid' => $data->courseid]
-    );
+    // The PlayerHUD spends go with the attempts: a defeat bought belongs to the campaign being reset.
+    foreach (['playerpile_hud_spends', 'playerpile_attempts'] as $table) {
+        $DB->delete_records_select(
+            $table,
+            'playerpileid IN (SELECT id FROM {playerpile} WHERE course = :courseid)',
+            ['courseid' => $data->courseid]
+        );
+    }
     // Core calls no reset_gradebook of its own: without this, a later recompute would bring the grades back.
     foreach ($DB->get_records('playerpile', ['course' => $data->courseid]) as $playerpile) {
         playerpile_grade_item_update($playerpile, 'reset');
@@ -461,4 +465,62 @@ function playerpile_get_completion_active_rule_descriptions(stdClass|cm_info $cm
         return [];
     }
     return [get_string('completionphases_desc', 'mod_playerpile', (int)$rules['completionphases'])];
+}
+
+/**
+ * Reports the XP a student can earn through the prize items of this course's activities, for block_playerhud's "Total
+ * XP in the game" estimate in its economy health panel.
+ *
+ * Discovered by block_playerhud through get_plugins_with_function() (\block_playerhud\local\analytics::
+ * game_xp_totals()), like mod_playerpuzzle's. The prize is granted once for each phase of the level range, so an
+ * activity is worth its phases times the prize.
+ *
+ * @param int $blockinstanceid PlayerHUD block instance id.
+ * @return array Rows shaped like block_playerhud's own item/quest breakdown entries.
+ */
+function playerpile_playerhud_grant_potential(int $blockinstanceid): array {
+    global $DB;
+
+    $courseid = $DB->get_field_sql(
+        "SELECT ctx.instanceid
+           FROM {block_instances} bi
+           JOIN {context} ctx ON bi.parentcontextid = ctx.id
+          WHERE bi.id = :biid AND ctx.contextlevel = :clevel",
+        ['biid' => $blockinstanceid, 'clevel' => CONTEXT_COURSE]
+    );
+    if (!$courseid) {
+        return [];
+    }
+    $instances = $DB->get_records_select(
+        'playerpile',
+        'course = :courseid AND hud_win_grant_item > 0',
+        ['courseid' => $courseid],
+        '',
+        'id, name, startlevel, endlevel, hud_win_grant_item, hud_win_grant_qty'
+    );
+    $xpbyitem = \mod_playerpile\local\hud_service::get_xp_for_items(
+        $blockinstanceid,
+        array_map(fn(stdClass $instance): int => (int)$instance->hud_win_grant_item, $instances)
+    );
+
+    $rows = [];
+    foreach ($instances as $instance) {
+        $itemxp = $xpbyitem[(int)$instance->hud_win_grant_item] ?? 0;
+        if ($itemxp <= 0) {
+            // An item without XP, disabled or of another course's block adds nothing.
+            continue;
+        }
+        $uses = \mod_playerpile\local\level_range::total_phases($instance);
+        $each = $itemxp * max(1, (int)$instance->hud_win_grant_qty);
+        $rows[] = [
+            'name' => format_string($instance->name),
+            'xp_each' => $each,
+            'drop_count' => 0,
+            'total_uses' => $uses,
+            'xp_total' => $each * $uses,
+            'is_quest' => false,
+            'infinite' => false,
+        ];
+    }
+    return $rows;
 }

@@ -159,13 +159,20 @@ class question_service {
             }
             $correct = question_fetcher::is_answer_correct((int)$row->questionid, $answerid);
             $now = time();
-            $DB->update_record('playerpile_attempt_questions', (object)[
+            $update = (object)[
                 'id' => $row->id,
                 'answerid' => $answerid,
                 'correct' => $correct ? 1 : 0,
                 'timeanswered' => $now,
                 'timemodified' => $now,
-            ]);
+            ];
+            // A help's question takes effect when it is answered. One closed unanswered and answered much later (after
+            // the help was paid another way) would otherwise block the help back where it was drawn, before moves the
+            // replay already accepted.
+            if ($row->purpose === 'booster') {
+                $update->eventoffset = max((int)$row->eventoffset, (int)$attempt->eventoffset);
+            }
+            $DB->update_record('playerpile_attempt_questions', $update);
             $DB->update_record('playerpile_attempts', (object)[
                 'id' => $attempt->id,
                 'questionscorrect' => (int)$attempt->questionscorrect + ($correct ? 1 : 0),
@@ -195,7 +202,7 @@ class question_service {
      * @param \stdClass $attempt The attempt (its settings).
      * @return bool
      */
-    private static function is_due(array $result, string $purpose, string $booster, \stdClass $attempt): bool {
+    public static function is_due(array $result, string $purpose, string $booster, \stdClass $attempt): bool {
         if ($purpose === 'tile') {
             return $result['pendingquestions'] > 0;
         }

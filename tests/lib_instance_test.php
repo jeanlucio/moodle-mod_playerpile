@@ -178,7 +178,8 @@ final class lib_instance_test extends \advanced_testcase {
     }
 
     /**
-     * Gives an activity a question with its answers and a card, and a student's attempt that answered and opened them.
+     * Gives an activity a question with its answers and a card, a student's attempt that answered and opened them, and a
+     * defeat the student bought with a PlayerHUD item.
      *
      * @param \stdClass $playerpile Activity, as stored.
      * @param int $userid Student.
@@ -203,6 +204,9 @@ final class lib_instance_test extends \advanced_testcase {
             'purpose' => 'tile', 'booster' => '', 'eventoffset' => 0, 'timecreated' => $now, 'timemodified' => $now]);
         $DB->insert_record('playerpile_attempt_cards', (object)['attemptid' => $attempt->id, 'cardid' => $cardid,
             'eventoffset' => 0, 'timeviewed' => $now, 'timecreated' => $now, 'timemodified' => $now]);
+        // A defeat bought with a PlayerHUD item, as hud_shop records it.
+        $DB->insert_record('playerpile_hud_spends', (object)['playerpileid' => $playerpile->id, 'userid' => $userid,
+            'purpose' => 'retry', 'eventoffset' => 0, 'itemid' => 1, 'qty' => 1, 'timecreated' => $now]);
     }
 
     /**
@@ -225,6 +229,7 @@ final class lib_instance_test extends \advanced_testcase {
             'attempts' => $DB->count_records('playerpile_attempts', ['playerpileid' => $playerpileid]),
             'drawn' => $DB->count_records_select('playerpile_attempt_questions', $byattempt, ['ppid' => $playerpileid]),
             'opened' => $DB->count_records_select('playerpile_attempt_cards', $byattempt, ['ppid' => $playerpileid]),
+            'spends' => $DB->count_records('playerpile_hud_spends', ['playerpileid' => $playerpileid]),
         ];
     }
 
@@ -243,7 +248,8 @@ final class lib_instance_test extends \advanced_testcase {
             self::fill($DB->get_record('playerpile', ['id' => $instance->id]), (int)$student->id);
             $ids[$key] = $instance;
         }
-        $full = ['questions' => 1, 'answers' => 2, 'cards' => 1, 'attempts' => 1, 'drawn' => 1, 'opened' => 1];
+        $full = ['questions' => 1, 'answers' => 2, 'cards' => 1, 'attempts' => 1, 'drawn' => 1, 'opened' => 1,
+            'spends' => 1];
         $this->assertSame($full, self::rows((int)$ids['a']->id));
 
         self::delete_module($course, (int)$ids['a']->cmid);
@@ -272,7 +278,7 @@ final class lib_instance_test extends \advanced_testcase {
         reset_course_userdata((object)['id' => $course->id, 'courseid' => $course->id, 'reset_playerpile_attempts' => 1]);
 
         $this->assertSame(
-            ['questions' => 1, 'answers' => 2, 'cards' => 1, 'attempts' => 0, 'drawn' => 0, 'opened' => 0],
+            ['questions' => 1, 'answers' => 2, 'cards' => 1, 'attempts' => 0, 'drawn' => 0, 'opened' => 0, 'spends' => 0],
             self::rows((int)$playerpile->id)
         );
         $grades = grade_get_grades($course->id, 'mod', 'playerpile', $playerpile->id, $student->id);

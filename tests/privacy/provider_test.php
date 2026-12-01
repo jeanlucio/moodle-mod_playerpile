@@ -56,7 +56,7 @@ final class provider_test extends provider_testcase {
     }
 
     /**
-     * Gives an attempt a question it answered and a card it opened, as the game records them.
+     * Gives an attempt a question it answered, a card it opened and a help bought, as the game records them.
      *
      * @param \stdClass $playerpile Activity.
      * @param int $attemptid Attempt.
@@ -83,10 +83,14 @@ final class provider_test extends provider_testcase {
             'timecreated' => $now, 'timemodified' => $now]);
         $DB->insert_record('playerpile_attempt_cards', (object)['attemptid' => $attemptid, 'cardid' => $cardid,
             'eventoffset' => 0, 'timeviewed' => $now, 'timecreated' => $now, 'timemodified' => $now]);
+        // A help bought with a PlayerHUD item, as hud_shop records it.
+        $DB->insert_record('playerpile_hud_spends', (object)['playerpileid' => $playerpile->id, 'purpose' => 'help',
+            'userid' => $DB->get_field('playerpile_attempts', 'userid', ['id' => $attemptid]), 'attemptid' => $attemptid,
+            'booster' => 'undo', 'eventoffset' => 0, 'itemid' => 1, 'qty' => 1, 'timecreated' => $now]);
     }
 
     /**
-     * Rows a student has in the attempt tables of an activity: attempts, questions answered, cards opened.
+     * Rows a student has in the attempt tables of an activity: attempts, questions answered, cards opened, items spent.
      *
      * @param int $playerpileid Activity.
      * @param int $userid Student.
@@ -100,6 +104,7 @@ final class provider_test extends provider_testcase {
             $DB->count_records('playerpile_attempts', ['playerpileid' => $playerpileid, 'userid' => $userid]),
             $DB->count_records_select('playerpile_attempt_questions', $where, $params),
             $DB->count_records_select('playerpile_attempt_cards', $where, $params),
+            $DB->count_records('playerpile_hud_spends', ['playerpileid' => $playerpileid, 'userid' => $userid]),
         ];
     }
 
@@ -114,6 +119,7 @@ final class provider_test extends provider_testcase {
             'playerpile_attempts' => provider::ATTEMPT_FIELDS,
             'playerpile_attempt_questions' => provider::DRAWN_FIELDS,
             'playerpile_attempt_cards' => provider::OPENED_FIELDS,
+            'playerpile_hud_spends' => provider::SPEND_FIELDS,
         ];
         foreach ($tables as $table => $declared) {
             $columns = array_values(array_diff(array_keys($DB->get_columns($table)), ['id']));
@@ -123,7 +129,7 @@ final class provider_test extends provider_testcase {
         }
 
         $items = provider::get_metadata(new collection('mod_playerpile'))->get_collection();
-        $this->assertCount(6, $items);
+        $this->assertCount(7, $items);
         foreach ($items as $item) {
             $this->assertTrue(get_string_manager()->string_exists($item->get_summary(), 'mod_playerpile'));
             foreach ($item->get_privacy_fields() ?? [] as $string) {
@@ -207,6 +213,8 @@ final class provider_test extends provider_testcase {
         $this->assertCount(1, $data->attempts[0]['questions']);
         $this->assertSame('Yes', $data->attempts[0]['questions'][0]['correct']);
         $this->assertCount(1, $data->attempts[0]['cardsopened']);
+        $this->assertSame(['help', 'undo', 1], [$data->hudspends[0]['purpose'], $data->hudspends[0]['booster'],
+            $data->hudspends[0]['qty']]);
     }
 
     /**
@@ -226,18 +234,18 @@ final class provider_test extends provider_testcase {
         $ppid = (int)$playerpile->id;
 
         provider::delete_data_for_user(new approved_contextlist($s1, 'mod_playerpile', [$context->id]));
-        $this->assertSame([0, 0, 0], self::rows($ppid, (int)$s1->id));
-        $this->assertSame([1, 1, 1], self::rows($ppid, (int)$s2->id));
+        $this->assertSame([0, 0, 0, 0], self::rows($ppid, (int)$s1->id));
+        $this->assertSame([1, 1, 1, 1], self::rows($ppid, (int)$s2->id));
 
         self::add_children($playerpile, (int)attempt_manager::start($playerpile, (int)$s1->id)->id);
         provider::delete_data_for_users(new approved_userlist($context, 'mod_playerpile', [$s2->id]));
-        $this->assertSame([1, 1, 1], self::rows($ppid, (int)$s1->id));
-        $this->assertSame([0, 0, 0], self::rows($ppid, (int)$s2->id));
+        $this->assertSame([1, 1, 1, 1], self::rows($ppid, (int)$s1->id));
+        $this->assertSame([0, 0, 0, 0], self::rows($ppid, (int)$s2->id));
 
         provider::delete_data_for_all_users_in_context($context);
-        $this->assertSame([0, 0, 0], self::rows($ppid, (int)$s1->id));
+        $this->assertSame([0, 0, 0, 0], self::rows($ppid, (int)$s1->id));
         foreach ([$s1, $s2] as $student) {
-            $this->assertSame([1, 1, 1], self::rows((int)$otherpile->id, (int)$student->id));
+            $this->assertSame([1, 1, 1, 1], self::rows((int)$otherpile->id, (int)$student->id));
         }
     }
 }

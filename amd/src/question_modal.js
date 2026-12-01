@@ -25,7 +25,8 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-define(['core/modal', 'core/modal_events', 'core/templates', 'core/ajax'], (Modal, ModalEvents, Templates, Ajax) => {
+define(['core/modal', 'core/modal_events', 'core/templates', 'core/ajax', 'core/notification'],
+    (Modal, ModalEvents, Templates, Ajax, Notification) => {
     'use strict';
 
     /**
@@ -34,9 +35,10 @@ define(['core/modal', 'core/modal_events', 'core/templates', 'core/ajax'], (Moda
      * @param {object} options
      * @param {number} options.cmid Course module id.
      * @param {number} options.attemptid Attempt id.
-     * @param {object} options.question From draw_question: attemptquestionid, text, options.
+     * @param {object} options.question From draw_question: attemptquestionid, text, options, hint (bought already).
      * @param {string} options.title Dialog title.
-     * @param {object} options.strings Labels: right, wrong.
+     * @param {object} options.strings Labels: right, wrong, error, hintbuy (the button that buys the hint with a
+     *     PlayerHUD item; empty when it cannot be bought).
      * @param {boolean} [options.closable] Whether the student may close it without answering.
      * @return {Promise<object|null>} The answer_question result, or null when closed unanswered.
      */
@@ -44,6 +46,8 @@ define(['core/modal', 'core/modal_events', 'core/templates', 'core/ajax'], (Moda
         const {html, js} = await Templates.renderForPromise('mod_playerpile/question_body', {
             text: question.text,
             options: question.options,
+            hint: question.hint,
+            hintbuy: strings.hintbuy,
         });
         const modal = await Modal.create({title, body: html, removeOnClose: true, isVerticallyCentered: true});
         Templates.runTemplateJS(js);
@@ -68,6 +72,30 @@ define(['core/modal', 'core/modal_events', 'core/templates', 'core/ajax'], (Moda
                     }
                 }, true);
             }
+            const buy = root.querySelector('[data-action="pl-buy-hint"]');
+            if (buy) {
+                buy.addEventListener('click', async() => {
+                    buy.disabled = true;
+                    let bought;
+                    try {
+                        bought = await Ajax.call([{methodname: 'mod_playerpile_buy_question_hint', args: {
+                            cmid,
+                            attemptid,
+                            attemptquestionid: question.attemptquestionid,
+                        }}])[0];
+                    } catch (error) {
+                        // Not holding enough of the item is an expected outcome: the question stays open.
+                        buy.disabled = false;
+                        await Notification.alert(strings.error, error.message);
+                        return;
+                    }
+                    const region = root.querySelector('[data-region="pl-question-hint"]');
+                    region.innerHTML = bought.hint;
+                    region.hidden = false;
+                    buy.remove();
+                    region.focus();
+                });
+            }
             root.querySelectorAll('.pl-question-option').forEach(button => {
                 button.addEventListener('click', async() => {
                     root.querySelectorAll('.pl-question-option').forEach(b => {
@@ -90,7 +118,8 @@ define(['core/modal', 'core/modal_events', 'core/templates', 'core/ajax'], (Moda
                     status.textContent = result.correct ? strings.right : strings.wrong;
                     status.classList.add(result.correct ? 'text-success' : 'text-danger');
                     status.hidden = false;
-                    if (result.feedback) {
+                    // The hint already shown (bought) is not shown again as the feedback of a wrong answer.
+                    if (result.feedback && root.querySelector('[data-region="pl-question-hint"]').hidden) {
                         const feedback = root.querySelector('[data-region="pl-question-feedback"]');
                         feedback.innerHTML = result.feedback;
                         feedback.hidden = false;

@@ -35,8 +35,11 @@ use core_privacy\local\request\writer;
 use mod_playerpile\local\intro_service;
 
 /**
- * Declares, exports and deletes the students' attempts and the questions drawn in them; anonymises who added a question;
- * exports the "seen the rules" preference.
+ * Declares, exports and deletes the students' attempts, the questions drawn in them and the PlayerHUD items they spent;
+ * anonymises who added a question; exports the "seen the rules" preference.
+ *
+ * The items a student holds and earns (the prize of a phase won included) live in block_playerhud, which declares that
+ * personal data itself.
  */
 class provider implements
     \core_privacy\local\metadata\provider,
@@ -55,6 +58,10 @@ class provider implements
     /** @var string[] Columns of playerpile_attempt_cards declared, each with a privacy:metadata:opened:<column> string. */
     public const OPENED_FIELDS = ['attemptid', 'cardid', 'eventoffset', 'timeviewed', 'timecreated', 'timemodified'];
 
+    /** @var string[] Columns of playerpile_hud_spends declared, each with a privacy:metadata:spends:<column> string. */
+    public const SPEND_FIELDS = ['playerpileid', 'userid', 'purpose', 'attemptid', 'booster', 'attemptquestionid',
+        'eventoffset', 'itemid', 'qty', 'timecreated'];
+
     #[\Override]
     public static function get_metadata(collection $collection): collection {
         $fields = [];
@@ -72,6 +79,11 @@ class provider implements
             $fields[$field] = "privacy:metadata:opened:{$field}";
         }
         $collection->add_database_table('playerpile_attempt_cards', $fields, 'privacy:metadata:opened');
+        $fields = [];
+        foreach (self::SPEND_FIELDS as $field) {
+            $fields[$field] = "privacy:metadata:spends:{$field}";
+        }
+        $collection->add_database_table('playerpile_hud_spends', $fields, 'privacy:metadata:spends');
         // Of a card, only who added it identifies a person; the rest is the activity's content.
         $collection->add_database_table('playerpile_cards', [
             'addedby' => 'privacy:metadata:cards:addedby',
@@ -111,6 +123,7 @@ class provider implements
         $params = ['contextlevel' => CONTEXT_MODULE, 'modname' => 'playerpile', 'userid' => $userid];
         $contextlist = new contextlist();
         $contextlist->add_from_sql($sql, $params);
+        $contextlist->add_from_sql(str_replace('{playerpile_attempts} a', '{playerpile_hud_spends} a', $sql), $params);
         foreach (['playerpile_questions', 'playerpile_cards'] as $table) {
             $contextlist->add_from_sql(str_replace(
                 ['{playerpile_attempts} a ON a.playerpileid', 'a.userid'],
@@ -134,6 +147,7 @@ class provider implements
                  WHERE cm.id = :cmid";
         $params = ['modname' => 'playerpile', 'cmid' => $context->instanceid];
         $userlist->add_from_sql('userid', $sql, $params);
+        $userlist->add_from_sql('userid', str_replace('{playerpile_attempts} a', '{playerpile_hud_spends} a', $sql), $params);
         foreach (['playerpile_questions', 'playerpile_cards'] as $table) {
             $userlist->add_from_sql('addedby', str_replace(
                 ['a.userid', '{playerpile_attempts} a ON a.playerpileid'],
@@ -165,7 +179,8 @@ class provider implements
                 'id',
                 'id, title, timecreated'
             );
-            if (!$attempts && !$authored && !$cards) {
+            $spends = $DB->get_records('playerpile_hud_spends', ['playerpileid' => $instanceid, 'userid' => $user->id], 'id');
+            if (!$attempts && !$authored && !$cards && !$spends) {
                 continue;
             }
             $drawn = [];
@@ -204,6 +219,13 @@ class provider implements
                 'timestarted' => transform::datetime($a->timestarted),
                 'timefinished' => $a->timefinished ? transform::datetime($a->timefinished) : '-',
             ], $attempts));
+            $data->hudspends = array_values(array_map(fn(\stdClass $p): array => [
+                'purpose' => $p->purpose,
+                'booster' => (string)$p->booster,
+                'item' => (int)$p->itemid,
+                'qty' => (int)$p->qty,
+                'timecreated' => transform::datetime($p->timecreated),
+            ], $spends));
             $data->questionsadded = array_values(array_map(fn(\stdClass $q): array => [
                 'questiontext' => format_string($q->questiontext, true, ['context' => $context]),
                 'timecreated' => transform::datetime($q->timecreated),
@@ -258,9 +280,10 @@ class provider implements
     }
 
     /**
-     * Deletes attempts and the questions drawn in them.
+     * Deletes attempts, the questions drawn and cards opened in them, and the PlayerHUD spends of the same students.
      *
-     * @param string $where Condition on playerpile_attempts.
+     * @param string $where Condition on playerpileid and userid, columns of both playerpile_attempts and
+     *     playerpile_hud_spends.
      * @param array $params Its parameters.
      * @return void
      */
@@ -269,6 +292,7 @@ class provider implements
         foreach (['playerpile_attempt_questions', 'playerpile_attempt_cards'] as $table) {
             $DB->delete_records_select($table, "attemptid IN (SELECT id FROM {playerpile_attempts} WHERE {$where})", $params);
         }
+        $DB->delete_records_select('playerpile_hud_spends', $where, $params);
         $DB->delete_records_select('playerpile_attempts', $where, $params);
     }
 

@@ -74,6 +74,7 @@ final class report_service_test extends \advanced_testcase {
         $this->assertSame(1, $row['helps']['undo']);
         $this->assertSame(0, $row['helps']['shuffle']);
         $this->assertSame(0, $row['cards']);
+        $this->assertSame([0, 0], [$row['retries'], $row['spent']]);
         $this->assertSame(['level' => 1, 'phase' => 1], $rows[(int)$idle->id]['next']);
         $this->assertSame([0, 0, 0], [$rows[(int)$idle->id]['phaseswon'], $rows[(int)$idle->id]['wins'],
             $rows[(int)$idle->id]['losses']]);
@@ -99,5 +100,30 @@ final class report_service_test extends \advanced_testcase {
             ['won' => 1, 'total' => 20, 'percent' => 5, 'next' => ['level' => 1, 'phase' => 2], 'attemptsleft' => 3],
             report_service::progress($playerpile, (int)$student->id)
         );
+    }
+
+    /**
+     * The PlayerHUD spends of each student: the defeats bought and the units spent on everything.
+     *
+     * @return void
+     */
+    public function test_rows_count_playerhud_spends(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id]);
+        $playerpile = $DB->get_record('playerpile', ['id' => $instance->id]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $other = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        // Spends as hud_shop records them.
+        foreach ([['retry', 2, $student], ['retry', 2, $student], ['help', 1, $student], ['hint', 3, $other]] as $spend) {
+            $DB->insert_record('playerpile_hud_spends', (object)['playerpileid' => $playerpile->id, 'purpose' => $spend[0],
+                'userid' => $spend[2]->id, 'eventoffset' => 0, 'itemid' => 1, 'qty' => $spend[1], 'timecreated' => time()]);
+        }
+
+        $rows = report_service::rows($playerpile, [(int)$student->id, (int)$other->id]);
+
+        $this->assertSame([2, 5], [$rows[(int)$student->id]['retries'], $rows[(int)$student->id]['spent']]);
+        $this->assertSame([0, 3], [$rows[(int)$other->id]['retries'], $rows[(int)$other->id]['spent']]);
     }
 }

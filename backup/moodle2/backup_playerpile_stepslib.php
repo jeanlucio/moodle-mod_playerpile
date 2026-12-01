@@ -47,6 +47,14 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
             'gradepass',
             'completionphases',
             'questioncategory',
+            'hud_win_grant_item',
+            'hud_win_grant_qty',
+            'hud_retry_cost_item',
+            'hud_retry_cost_qty',
+            'hud_hint_item',
+            'hud_hint_qty',
+            'hud_help_item',
+            'hud_help_qty',
             'timecreated',
             'timemodified',
         ]);
@@ -137,6 +145,22 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
             'timemodified',
         ]);
 
+        // Every column of playerpile_hud_spends except id and playerpileid. Under the root, after the attempts, since a
+        // defeat bought belongs to no attempt. The item ids are not annotated: block_playerhud's own restore registers
+        // the playerhud_item mapping the restore step reads.
+        $spends = new backup_nested_element('hudspends');
+        $spend = new backup_nested_element('hudspend', ['id'], [
+            'userid',
+            'purpose',
+            'attemptid',
+            'booster',
+            'attemptquestionid',
+            'eventoffset',
+            'itemid',
+            'qty',
+            'timecreated',
+        ]);
+
         // The bank and the cards come before the attempts, so their mappings exist when an attempt's rows are restored.
         $playerpile->add_child($cards);
         $cards->add_child($card);
@@ -150,6 +174,8 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
         $drawns->add_child($drawn);
         $attempt->add_child($openeds);
         $openeds->add_child($opened);
+        $playerpile->add_child($spends);
+        $spends->add_child($spend);
 
         $playerpile->set_source_table('playerpile', ['id' => backup::VAR_ACTIVITYID]);
         $bankquestion->set_source_table('playerpile_questions', ['playerpileid' => backup::VAR_ACTIVITYID], 'id ASC');
@@ -159,8 +185,10 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
             $attempt->set_source_table('playerpile_attempts', ['playerpileid' => backup::VAR_PARENTID], 'id ASC');
             $drawn->set_source_table('playerpile_attempt_questions', ['attemptid' => backup::VAR_PARENTID], 'id ASC');
             $opened->set_source_table('playerpile_attempt_cards', ['attemptid' => backup::VAR_PARENTID], 'id ASC');
+            $spend->set_source_table('playerpile_hud_spends', ['playerpileid' => backup::VAR_PARENTID], 'id ASC');
         }
         $attempt->annotate_ids('user', 'userid');
+        $spend->annotate_ids('user', 'userid');
         $bankquestion->annotate_ids('user', 'addedby');
         $card->annotate_ids('user', 'addedby');
         $playerpile->annotate_files('mod_playerpile', 'intro', null);

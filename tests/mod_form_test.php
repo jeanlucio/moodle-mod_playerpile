@@ -25,12 +25,16 @@
 
 namespace mod_playerpile;
 
+use mod_playerpile\tests\playerhud_fixture;
+
 /**
  * Tests for mod_playerpile_mod_form: validation, the completion rule's names and clearing an unticked rule.
  *
  * @covers \mod_playerpile_mod_form
  */
 final class mod_form_test extends \advanced_testcase {
+    use playerhud_fixture;
+
     /** @var \stdClass Course with completion enabled. */
     private \stdClass $course;
 
@@ -266,5 +270,42 @@ final class mod_form_test extends \advanced_testcase {
         $values = ['completionphases' => 0];
         $form->data_preprocessing($values);
         $this->assertArrayNotHasKey('completionphasesenabled', $values);
+    }
+
+    /**
+     * The PlayerHUD section shows only with the block in the course, lists its enabled items, keeps an item the
+     * activity already uses after it was disabled, and asks for a quantity of at least 1 for each item set.
+     *
+     * @return void
+     */
+    public function test_playerhud_section(): void {
+        $fields = ['hud_win_grant_item', 'hud_win_grant_qty', 'hud_retry_cost_item', 'hud_retry_cost_qty', 'hud_hint_item',
+            'hud_hint_qty', 'hud_help_item', 'hud_help_qty'];
+        $this->assertFalse(self::quickform($this->new_form())->elementExists('hudheader'));
+        $this->require_playerhud();
+        $block = $this->add_playerhud_block($this->course);
+        $potion = $this->add_playerhud_item($block, 'Potion');
+        $old = $this->add_playerhud_item($block, 'Old', 0, false);
+
+        $mform = self::quickform($this->new_form());
+        foreach ($fields as $field) {
+            $this->assertTrue($mform->elementExists($field), $field);
+        }
+        $options = fn(\MoodleQuickForm $form): array => array_map(
+            fn(array $o): string => $o['text'],
+            $form->getElement('hud_help_item')->_options
+        );
+        $this->assertSame([get_string('hud_noitem', 'mod_playerpile'), 'Potion'], $options($mform));
+
+        [$form, $instance] = $this->build_form(['hud_help_item' => $old]);
+        $this->assertContains(get_string('hud_item_disabled', 'mod_playerpile', 'Old'), $options(self::quickform($form)));
+
+        $base = ['name' => 'Pile', 'startlevel' => 1, 'endlevel' => 1, 'grade' => 100, 'maxattempts' => 0,
+            'modulename' => 'playerpile', 'instance' => $instance->id, 'coursemodule' => $instance->cmid,
+            'availabilityconditionsjson' => '', 'cmidnumber' => ''];
+        $errors = $form->validation(['hud_help_item' => $potion, 'hud_help_qty' => 0, 'hud_hint_item' => 0,
+            'hud_hint_qty' => 0] + $base, []);
+        $this->assertArrayHasKey('hud_help_qty', $errors);
+        $this->assertArrayNotHasKey('hud_hint_qty', $errors);
     }
 }

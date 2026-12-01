@@ -33,6 +33,19 @@ $context = context_module::instance($cm->id);
 require_login($course, true, $cm);
 require_capability('mod/playerpile:view', $context);
 
+$url = new moodle_url('/mod/playerpile/view.php', ['id' => $cm->id]);
+// One more defeat bought with the activity's PlayerHUD item, once the limit is reached (SCOPE section 4.13).
+if (optional_param('action', '', PARAM_ALPHA) === 'buyretry') {
+    require_sesskey();
+    require_capability('mod/playerpile:play', $context);
+    try {
+        \mod_playerpile\local\hud_shop::buy_retry($instance, (int)$USER->id);
+    } catch (moodle_exception $e) {
+        redirect($url, $e->getMessage(), null, \core\output\notification::NOTIFY_ERROR);
+    }
+    redirect($url, get_string('hudretrybought', 'mod_playerpile'), null, \core\output\notification::NOTIFY_SUCCESS);
+}
+
 $event = \mod_playerpile\event\course_module_viewed::create([
     'objectid' => $instance->id,
     'context' => $context,
@@ -45,7 +58,7 @@ $event->trigger();
 $completion = new completion_info($course);
 $completion->set_module_viewed($cm);
 
-$PAGE->set_url('/mod/playerpile/view.php', ['id' => $cm->id]);
+$PAGE->set_url($url);
 $PAGE->set_title(format_string($instance->name));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_pagelayout('incourse');
@@ -53,6 +66,8 @@ $PAGE->set_pagelayout('incourse');
 $progress = \mod_playerpile\local\report_service::progress($instance, (int)$USER->id);
 $next = $progress['next'];
 $ended = $next !== null && $progress['attemptsleft'] === 0;
+$retry = $ended && has_capability('mod/playerpile:play', $context)
+    ? \mod_playerpile\local\hud_shop::retry_offer($instance, (int)$USER->id) : null;
 
 $PAGE->requires->js_call_amd('mod_playerpile/howtoplay', 'init');
 
@@ -70,6 +85,16 @@ echo $OUTPUT->render_from_template('mod_playerpile/lobby', [
     ) : '',
     'canplay' => !$ended && has_capability('mod/playerpile:play', $context),
     'playurl' => (new moodle_url('/mod/playerpile/play.php', ['id' => $cm->id]))->out(false),
+    'retry' => $retry ? [
+        'text' => get_string('hudretryoffer', 'mod_playerpile', (object)[
+            'qty' => $retry['qty'],
+            'item' => $retry['item'],
+            'have' => $retry['have'],
+        ]),
+        'canbuy' => $retry['have'] >= $retry['qty'],
+        'url' => $url->out(false),
+        'sesskey' => sesskey(),
+    ] : false,
     'shelf' => array_values(array_map(
         fn(stdClass $card): array => \mod_playerpile\local\card_repository::export($card, $context),
         \mod_playerpile\local\card_repository::shelf((int)$instance->id, (int)$USER->id)

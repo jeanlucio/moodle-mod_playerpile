@@ -32,6 +32,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use mod_playerpile\local\attempt_manager;
 use mod_playerpile\local\event_log;
+use mod_playerpile\local\hud_shop;
 
 /**
  * Starts the student's next campaign phase, or resumes the attempt in progress with the events already accepted.
@@ -67,7 +68,12 @@ class start_attempt extends external_api {
         if (!$attempt) {
             return ['complete' => true];
         }
-        return ['complete' => false] + attempt_manager::client_data($attempt);
+        $data = ['complete' => false] + attempt_manager::client_data($attempt);
+        $cost = hud_shop::cost($playerpile, 'help', (int)$USER->id);
+        if ($cost) {
+            $data['helpcost'] = ['item' => $cost['item'], 'qty' => $cost['qty'], 'have' => $cost['have']];
+        }
+        return $data;
     }
 
     /**
@@ -111,6 +117,11 @@ class start_attempt extends external_api {
                 'pendingbooks' => new external_value(PARAM_INT, 'Book trios still waiting for their card'),
             ], 'State the events alone do not rebuild', VALUE_OPTIONAL),
             'events' => event_log::structure(),
+            'helpcost' => new external_single_structure([
+                'item' => new external_value(PARAM_RAW, 'PlayerHUD item, plain text'),
+                'qty' => new external_value(PARAM_INT, 'Units a help costs'),
+                'have' => new external_value(PARAM_INT, 'Units the student holds'),
+            ], 'Price of a help in a PlayerHUD item, when helps can be bought', VALUE_OPTIONAL),
         ]);
     }
 }

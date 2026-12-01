@@ -81,6 +81,20 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/playerpile:play',
     ],
+    'mod_playerpile_buy_help' => [
+        'classname' => 'mod_playerpile\external\buy_help',
+        'description' => 'Buys a help with the activity\'s PlayerHUD item.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/playerpile:play',
+    ],
+    'mod_playerpile_buy_question_hint' => [
+        'classname' => 'mod_playerpile\external\buy_question_hint',
+        'description' => 'Buys the hint of the open question with the activity\'s PlayerHUD item.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/playerpile:play',
+    ],
     'mod_playerpile_answer_question' => [
         'classname' => 'mod_playerpile\external\answer_question',
         'description' => 'Checks and records the answer to a drawn question.',

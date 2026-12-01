@@ -33,6 +33,9 @@ class mod_playerpile_mod_form extends moodleform_mod {
     /** @var string The custom completion rule: phases to win. */
     private const RULE = 'completionphases';
 
+    /** @var string[] The PlayerHUD resources of the activity (SCOPE section 4.13), as field prefixes. */
+    private const HUD = ['hud_win_grant', 'hud_retry_cost', 'hud_hint', 'hud_help'];
+
     #[\Override]
     public function definition(): void {
         global $CFG;
@@ -83,6 +86,8 @@ class mod_playerpile_mod_form extends moodleform_mod {
         $mform->setDefault('hints', 1);
         $mform->addHelpButton('hints', 'allowhint', 'mod_playerpile');
 
+        $this->add_hud_elements((int)$this->get_course()->id);
+
         $this->standard_grading_coursemodule_elements();
         $mform->addElement('advcheckbox', 'considererrors', get_string('considererrors', 'mod_playerpile'));
         $mform->setDefault('considererrors', 0);
@@ -106,6 +111,11 @@ class mod_playerpile_mod_form extends moodleform_mod {
         }
         if ((int)($data['maxattempts'] ?? 0) < 0) {
             $errors['maxattempts'] = get_string('error_maxattempts', 'mod_playerpile');
+        }
+        foreach (self::HUD as $prefix) {
+            if (!empty($data["{$prefix}_item"]) && (int)($data["{$prefix}_qty"] ?? 0) < 1) {
+                $errors["{$prefix}_qty"] = get_string('error_hudqty', 'mod_playerpile');
+            }
         }
         $suffix = $this->get_suffix();
         if (!empty($data[self::RULE . 'enabled' . $suffix])) {
@@ -177,6 +187,65 @@ class mod_playerpile_mod_form extends moodleform_mod {
         if (!empty($defaultvalues[self::RULE . $suffix])) {
             $defaultvalues[self::RULE . 'enabled' . $suffix] = 1;
         }
+    }
+
+    /**
+     * The PlayerHUD section: for each resource, the block's item that stands for it and a quantity. Shown only when
+     * the course has a PlayerHUD block; without one the fields keep their stored values and the resources stay off.
+     *
+     * @param int $courseid Course id.
+     * @return void
+     */
+    private function add_hud_elements(int $courseid): void {
+        if (!\mod_playerpile\local\hud_service::is_available_for_course($courseid)) {
+            return;
+        }
+        $mform = $this->_form;
+        $blockinstanceid = \mod_playerpile\local\hud_service::get_block_instance_id($courseid);
+        $options = [0 => get_string('hud_noitem', 'mod_playerpile')];
+        foreach (\mod_playerpile\local\hud_service::get_items_for_block($blockinstanceid) as $item) {
+            $options[$item->id] = format_string($item->name);
+        }
+
+        $mform->addElement('header', 'hudheader', get_string('hudheader', 'mod_playerpile'));
+        foreach (self::HUD as $prefix) {
+            $item = "{$prefix}_item";
+            $qty = "{$prefix}_qty";
+            $mform->addElement(
+                'select',
+                $item,
+                get_string($item, 'mod_playerpile'),
+                $this->add_stale_hud_item_option($options, $blockinstanceid, $item)
+            );
+            $mform->setType($item, PARAM_INT);
+            $mform->setDefault($item, 0);
+            $mform->addHelpButton($item, $item, 'mod_playerpile');
+            $mform->addElement('text', $qty, get_string($qty, 'mod_playerpile'), ['size' => 4]);
+            $mform->setType($qty, PARAM_INT);
+            $mform->setDefault($qty, 1);
+            $mform->hideIf($qty, $item, 'eq', 0);
+        }
+    }
+
+    /**
+     * Keeps an item the activity already uses in the list after it was disabled or deleted in the block, so saving the
+     * form never drops it silently.
+     *
+     * @param array $options Item id => name, built so far.
+     * @param int $blockinstanceid Block instance id the stored item should belong to.
+     * @param string $field Field holding the stored item.
+     * @return array
+     */
+    private function add_stale_hud_item_option(array $options, int $blockinstanceid, string $field): array {
+        $storedid = (int)($this->current->{$field} ?? 0);
+        if ($storedid <= 0 || isset($options[$storedid])) {
+            return $options;
+        }
+        $name = \mod_playerpile\local\hud_service::get_item_name($blockinstanceid, $storedid);
+        $options[$storedid] = $name !== ''
+            ? get_string('hud_item_disabled', 'mod_playerpile', $name)
+            : get_string('hud_item_deleted', 'mod_playerpile');
+        return $options;
     }
 
     /**

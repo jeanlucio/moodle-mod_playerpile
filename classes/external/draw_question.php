@@ -31,6 +31,7 @@ use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
 use mod_playerpile\local\event_log;
+use mod_playerpile\local\hud_shop;
 use mod_playerpile\local\question_service;
 
 /**
@@ -98,13 +99,24 @@ class draw_question extends external_api {
             $params['booster']
         );
         $q = $drawn['question'];
-        return [
+        $row = $DB->get_record('playerpile_attempt_questions', ['id' => $drawn['attemptquestionid']], '*', MUST_EXIST);
+        $offer = hud_shop::hint_offer($playerpile, $context, (int)$USER->id, $row);
+        $result = [
             'attemptquestionid' => $drawn['attemptquestionid'],
             'eventoffset' => $params['eventoffset'] + count($params['events']),
             'type' => $q['type'],
             'text' => $q['text'],
             'options' => array_map(fn(array $o): array => ['id' => $o['id'], 'text' => $o['text']], $q['options']),
+            'hint' => $offer['hint'],
         ];
+        if ($offer['cost']) {
+            $result['hintcost'] = [
+                'item' => $offer['cost']['item'],
+                'qty' => $offer['cost']['qty'],
+                'have' => $offer['cost']['have'],
+            ];
+        }
+        return $result;
     }
 
     /**
@@ -122,6 +134,12 @@ class draw_question extends external_api {
                 'id' => new external_value(PARAM_INT, 'Answer id'),
                 'text' => new external_value(PARAM_RAW, 'Answer text, formatted'),
             ])),
+            'hint' => new external_value(PARAM_RAW, 'The hint already bought with a PlayerHUD item, formatted, or empty'),
+            'hintcost' => new external_single_structure([
+                'item' => new external_value(PARAM_RAW, 'PlayerHUD item, plain text'),
+                'qty' => new external_value(PARAM_INT, 'Units the hint costs'),
+                'have' => new external_value(PARAM_INT, 'Units the student holds'),
+            ], 'Price of the hint in a PlayerHUD item, when it can be bought', VALUE_OPTIONAL),
         ]);
     }
 }

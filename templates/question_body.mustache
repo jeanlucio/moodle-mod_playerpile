@@ -17,17 +17,21 @@
 {{!
     @template mod_playerpile/question_body
 
-    Body of the question dialog: the question and one button per answer. text and options[].text come already
+    Body of the question dialog: the question and one button per answer. text, options[].text and hint come already
     formatted by format_text() on the server, so they are output as HTML.
 
     Context variables required for this template:
     * text - Question text, formatted.
     * options - Answers: id, text (formatted).
+    * hint - The teacher's hint already bought with a PlayerHUD item, formatted, or empty.
+    * hintbuy - Label of the button that buys the hint with a PlayerHUD item (plain text), or empty.
 
     Example context (json):
     {
         "text": "<p>Is the Sun a star?</p>",
-        "options": [{"id": 1, "text": "True"}, {"id": 2, "text": "False"}]
+        "options": [{"id": 1, "text": "True"}, {"id": 2, "text": "False"}],
+        "hint": "",
+        "hintbuy": "See the hint (1 x Potion; you have 3)"
     }
 }}
 <div class="pl-question" data-region="pl-question">
@@ -37,6 +41,16 @@
             <button type="button" class="btn btn-outline-primary pl-question-option" data-answerid="{{id}}">{{{text}}}</button>
         {{/options}}
     </div>
+    {{^hint}}
+        {{#hintbuy}}
+            <p class="pl-question-buyhint">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-action="pl-buy-hint">
+                    <i class="fa-solid fa-lightbulb" aria-hidden="true"></i> {{hintbuy}}
+                </button>
+            </p>
+        {{/hintbuy}}
+    {{/hint}}
+    <div class="pl-question-hint alert alert-warning" data-region="pl-question-hint" tabindex="-1" {{^hint}}hidden{{/hint}}>{{{hint}}}</div>
     <div class="pl-question-result" data-region="pl-question-result" role="status" aria-live="polite" hidden></div>
     <div class="pl-question-feedback alert alert-info" data-region="pl-question-feedback" hidden></div>
     <div class="pl-question-continue" data-region="pl-question-continue" hidden>

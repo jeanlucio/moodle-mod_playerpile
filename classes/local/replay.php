@@ -37,9 +37,10 @@ namespace mod_playerpile\local;
  *
  * What happened on the server between events comes from the database, each item stamped with 'at', the number of
  * events already accepted when it happened: the questions drawn (for a question trio or for a help) with their outcome,
- * and the information cards opened. A question for a question trio, or a card, needs a trio of that kind formed and not
- * yet served at that point (CA11). Wrong answer to a help: that help stays unavailable until the end of the phase, even
- * for a free help.
+ * the information cards opened and the helps bought with a PlayerHUD item. A help bought is paid like a right answer to
+ * that help, so the client logs it with 'via' => 'answer'. A question for a question trio, or a card, needs a trio of
+ * that kind formed and not yet served at that point (CA11). Wrong answer to a help: that help stays unavailable until
+ * the end of the phase, even for a free help.
  */
 class replay {
     /** @var string[] The five helps. */
@@ -59,6 +60,7 @@ class replay {
      * @param array $answers Questions drawn, ordered by 'at': ['at' => int, 'purpose' => 'tile'|'booster',
      *     'booster' => help or null, 'correct' => true, false or null while unanswered].
      * @param array $cards Information cards opened, ordered by 'at': ['at' => int].
+     * @param array $purchases Helps bought with a PlayerHUD item: ['at' => int, 'booster' => help].
      * @return array On a valid log: ['valid' => true, 'status' => 'playing'|'lost'|'won', 'figures', 'removed', 'tray',
      *     'capacity', 'freecredits', 'credits' (unused paid helps per help), 'blocked' (helps), 'secondchanceused',
      *     'boostersused', 'shuffles', 'pendingquestions', 'pendingbooks', 'canundo']. Otherwise
@@ -71,7 +73,8 @@ class replay {
         array $config,
         array $events,
         array $answers = [],
-        array $cards = []
+        array $cards = [],
+        array $purchases = []
     ): array {
         $s = (object)[
             'rules' => new pile_rules($phase['tiles'], $figures),
@@ -86,7 +89,7 @@ class replay {
             'boostersused' => 0,
             'shuffles' => 0,
         ];
-        $queue = self::server_items($answers, $cards);
+        $queue = self::server_items($answers, $cards, $purchases);
         $next = 0;
         $total = count($events);
 
@@ -150,17 +153,21 @@ class replay {
     }
 
     /**
-     * Merges answers and cards into one list ordered by 'at' (cards first on a tie: order does not matter, they serve
-     * different trios).
+     * Merges answers, cards and purchases into one list ordered by 'at' (cards first on a tie: order does not matter,
+     * they serve different trios, and a purchase only adds a paid help).
      *
      * @param array $answers Questions drawn.
      * @param array $cards Cards opened.
+     * @param array $purchases Helps bought.
      * @return array
      */
-    private static function server_items(array $answers, array $cards): array {
+    private static function server_items(array $answers, array $cards, array $purchases): array {
         $items = [];
         foreach ($cards as $c) {
             $items[] = ['kind' => 'card', 'at' => (int)$c['at']];
+        }
+        foreach ($purchases as $p) {
+            $items[] = ['kind' => 'purchase', 'at' => (int)$p['at'], 'booster' => $p['booster']];
         }
         foreach ($answers as $a) {
             $items[] = ['kind' => 'answer'] + $a;
@@ -170,7 +177,7 @@ class replay {
     }
 
     /**
-     * Applies one server item (a question drawn or a card opened).
+     * Applies one server item (a question drawn, a card opened or a help bought).
      *
      * @param \stdClass $s Replay state.
      * @param array $item The item.
@@ -202,7 +209,7 @@ class replay {
         if (isset($s->blocked[$b])) {
             return 'boosterblocked';
         }
-        if (($item['correct'] ?? null) === true) {
+        if ($item['kind'] === 'purchase' || ($item['correct'] ?? null) === true) {
             $s->credits[$b]++;
         } else if (($item['correct'] ?? null) === false) {
             $s->blocked[$b] = true;

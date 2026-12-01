@@ -336,11 +336,13 @@ class attempt_manager {
         }
         $lost = $DB->count_records('playerpile_attempts', ['playerpileid' => $playerpile->id, 'userid' => $userid,
             'status' => 'lost']);
-        return max(0, (int)$playerpile->maxattempts - $lost);
+        // Each defeat bought with a PlayerHUD item raises the limit by one (SCOPE section 4.13).
+        return max(0, (int)$playerpile->maxattempts + hud_shop::retries_bought($playerpile, $userid) - $lost);
     }
 
     /**
-     * What a finished phase changes in the rest of Moodle: the grade, the completion state and the log.
+     * What a finished phase changes in the rest of Moodle: the grade, the completion state, the PlayerHUD prize and
+     * the log.
      *
      * Moodle has no task that re-evaluates automatic completion, so the state is updated right here.
      *
@@ -361,6 +363,9 @@ class attempt_manager {
         $completion = new \completion_info($course);
         if ($completion->is_enabled($cm)) {
             $completion->update_state($cm, COMPLETION_UNKNOWN, $userid);
+        }
+        if ($status === 'won') {
+            hud_shop::grant_win($instance, $attempt, $userid);
         }
         self::trigger('attempt_finished', $instance, $attempt, $userid, $status);
     }
@@ -470,7 +475,8 @@ class attempt_manager {
             $config,
             $log,
             self::answers($attempt),
-            self::cards($attempt)
+            self::cards($attempt),
+            hud_shop::purchases($attempt)
         );
         if (!$result['valid']) {
             throw new \moodle_exception('invalideventlog', 'mod_playerpile');

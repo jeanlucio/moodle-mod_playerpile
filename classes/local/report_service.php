@@ -56,7 +56,8 @@ class report_service {
      * @param \stdClass $playerpile Activity instance.
      * @param int[] $userids Students.
      * @return array Keyed by user id: next (array|null), phaseswon, wins, losses, correct, answered, helps (keyed by
-     *     help name), cards (distinct information cards opened).
+     *     help name), cards (distinct information cards opened), retries (defeats bought), spent (PlayerHUD item units
+     *     spent on helps, hints and defeats).
      */
     public static function rows(\stdClass $playerpile, array $userids): array {
         global $DB;
@@ -110,6 +111,13 @@ class report_service {
            GROUP BY a.userid",
             $params
         );
+        $spends = $DB->get_records_sql(
+            "SELECT userid, SUM(qty) AS spent, SUM(CASE WHEN purpose = :retry THEN 1 ELSE 0 END) AS retries
+               FROM {playerpile_hud_spends}
+              WHERE playerpileid = :ppid AND userid {$insql}
+           GROUP BY userid",
+            $params + ['retry' => 'retry']
+        );
         $out = [];
         foreach ($rows as $userid => $row) {
             $out[$userid] = [
@@ -124,6 +132,8 @@ class report_service {
                 'answered' => $row['answered'],
                 'helps' => $row['helps'],
                 'cards' => (int)($cards[$userid] ?? 0),
+                'retries' => (int)($spends[$userid]->retries ?? 0),
+                'spent' => (int)($spends[$userid]->spent ?? 0),
             ];
         }
         return $out;

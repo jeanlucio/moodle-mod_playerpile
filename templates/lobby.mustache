@@ -28,6 +28,8 @@
     * attemptsleft - Text with the defeats left, empty when unlimited.
     * canplay - Whether the user may play.
     * playurl - URL of the game page.
+    * retry - When the defeats are over and one more can be bought with a PlayerHUD item: text (plain, with the price
+      and the units held), canbuy (whether the student holds enough), url and sesskey of the purchase; false otherwise.
     * shelf - Information cards the student already opened: id, title (plain text), content (already formatted by
       format_text() on the server, so it is output as HTML).
 
@@ -41,6 +43,7 @@
         "attemptsleft": "Defeats left: 2",
         "canplay": true,
         "playurl": "https://example.com/mod/playerpile/play.php?id=12",
+        "retry": false,
         "shelf": [{"id": 3, "title": "Photosynthesis", "content": "<p>Plants turn light into sugar.</p>"}]
     }
 }}
@@ -55,6 +58,19 @@
     {{/complete}}
     {{#ended}}
         <p class="pl-progress">{{#str}} noattemptsleft, mod_playerpile {{/str}}</p>
+        {{#retry}}
+            <form method="post" action="{{url}}" class="pl-buyretry">
+                <input type="hidden" name="action" value="buyretry">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <p>{{text}}</p>
+                {{#canbuy}}
+                    <button type="submit" class="btn btn-primary">{{#str}} hudretrybuy, mod_playerpile {{/str}}</button>
+                {{/canbuy}}
+                {{^canbuy}}
+                    <p class="text-danger">{{#str}} hudretrynotenough, mod_playerpile {{/str}}</p>
+                {{/canbuy}}
+            </form>
+        {{/retry}}
     {{/ended}}
     {{^complete}}
         {{^ended}}
