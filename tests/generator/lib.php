@@ -94,4 +94,49 @@ class mod_playerpile_generator extends testing_module_generator {
         $events = array_map(fn(int $i): array => ['t' => 'take', 'i' => $i, 'b' => '', 'via' => ''], $order);
         return \mod_playerpile\local\attempt_manager::finish($playerpile, $userid, (int)$attempt->id, 0, $events);
     }
+
+    /**
+     * Adds an approved question to an activity's bank. Backs the "mod_playerpile > questions" Behat entity.
+     *
+     * @param array $record playerpileid, questiontext, correct, wrong (comma-separated wrong answers), and optionally
+     *     hint, level and phase (0 = any).
+     * @return int Question id.
+     */
+    public function create_question(array $record): int {
+        $answers = [['text' => (string)$record['correct'], 'iscorrect' => true]];
+        foreach (array_filter(array_map('trim', explode(',', (string)$record['wrong']))) as $wrong) {
+            $answers[] = ['text' => $wrong, 'iscorrect' => false];
+        }
+        return \mod_playerpile\local\questions_repository::add_question(
+            (int)$record['playerpileid'],
+            'multichoice',
+            (string)$record['questiontext'],
+            (string)($record['hint'] ?? ''),
+            $answers,
+            (int)get_admin()->id,
+            'manual',
+            true,
+            null,
+            null,
+            (int)($record['phase'] ?? 0),
+            (int)($record['level'] ?? 0)
+        );
+    }
+
+    /**
+     * Adds an information card to an activity. Backs the "mod_playerpile > cards" Behat entity.
+     *
+     * @param array $record playerpileid, title, text (plain, paragraphs split by blank lines), and optionally level and
+     *     phase (0 = any).
+     * @return int Card id.
+     */
+    public function create_card(array $record): int {
+        return \mod_playerpile\local\card_repository::add_generated(
+            (int)$record['playerpileid'],
+            ['title' => (string)$record['title'], 'text' => (string)$record['text']],
+            (int)($record['level'] ?? 0),
+            (int)($record['phase'] ?? 0),
+            (int)get_admin()->id
+        );
+    }
 }

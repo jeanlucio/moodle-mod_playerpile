@@ -29,6 +29,11 @@ $course = $DB->get_record('course', ['id' => $id], '*', MUST_EXIST);
 
 require_course_login($course);
 
+// From Moodle 5.0 the course's activity overview replaces each module's list, as core modules do.
+if (method_exists(\core_courseformat\activityoverviewbase::class, 'redirect_to_overview_page')) {
+    \core_courseformat\activityoverviewbase::redirect_to_overview_page($course->id, 'playerpile');
+}
+
 $context = context_course::instance($course->id);
 $event = \mod_playerpile\event\course_module_instance_list_viewed::create(['context' => $context]);
 $event->add_record_snapshot('course', $course);
@@ -39,6 +44,19 @@ $PAGE->set_title(get_string('modulenameplural', 'mod_playerpile'));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_pagelayout('incourse');
 
+$activities = [];
+foreach (get_fast_modinfo($course)->get_instances_of('playerpile') as $cm) {
+    if ($cm->uservisible) {
+        // Plain text: the template escapes it once.
+        $name = html_entity_decode(strip_tags($cm->get_formatted_name()), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $activities[] = ['name' => $name, 'url' => $cm->url->out(false)];
+    }
+}
+
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('modulenameplural', 'mod_playerpile'));
+echo $OUTPUT->render_from_template('mod_playerpile/index', [
+    'activities' => $activities,
+    'none' => get_string('thereareno', 'moodle', get_string('modulenameplural', 'mod_playerpile')),
+]);
 echo $OUTPUT->footer();

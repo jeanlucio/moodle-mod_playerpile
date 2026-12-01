@@ -196,11 +196,16 @@ class provider implements
             }
             if ($attempts) {
                 [$insql, $params] = $DB->get_in_or_equal(array_keys($attempts));
-                foreach ($DB->get_records_select('playerpile_attempt_questions', "attemptid {$insql}", $params, 'id') as $d) {
+                $rows = $DB->get_records_select('playerpile_attempt_questions', "attemptid {$insql}", $params, 'id');
+                [$texts, $answers] = self::question_texts($instanceid, $rows, $context);
+                foreach ($rows as $d) {
                     $drawn[$d->attemptid][] = [
+                        'question' => $texts[$d->questionid] ?? '-',
                         'purpose' => $d->purpose,
                         'booster' => $d->booster,
+                        'answer' => $d->answerid ? ($answers[$d->answerid] ?? '-') : '-',
                         'correct' => $d->correct === null ? '-' : transform::yesno($d->correct),
+                        'timeanswered' => $d->timeanswered ? transform::datetime($d->timeanswered) : '-',
                     ];
                 }
             }
@@ -277,6 +282,54 @@ class provider implements
         foreach (['playerpile_questions', 'playerpile_cards'] as $table) {
             $DB->set_field_select($table, 'addedby', 0, "playerpileid = :playerpileid AND addedby {$insql}", $params);
         }
+    }
+
+    /**
+     * The text of the questions drawn and of the answers chosen, read in two queries and only within the activity.
+     *
+     * @param int $instanceid Activity.
+     * @param \stdClass[] $rows Drawn questions (playerpile_attempt_questions).
+     * @param \context $context Module context, for formatting.
+     * @return array [question id => text, answer id => text], as plain text.
+     */
+    private static function question_texts(int $instanceid, array $rows, \context $context): array {
+        global $DB;
+        $plain = fn(string $text, int $format): string => trim(html_to_text(
+            format_text($text, $format, ['context' => $context]),
+            0,
+            false
+        ));
+        $texts = [];
+        $answers = [];
+        $questionids = array_unique(array_map(fn(\stdClass $r): int => (int)$r->questionid, $rows));
+        if ($questionids) {
+            [$insql, $params] = $DB->get_in_or_equal($questionids, SQL_PARAMS_NAMED);
+            $params['ppid'] = $instanceid;
+            $questions = $DB->get_records_select(
+                'playerpile_questions',
+                "playerpileid = :ppid AND id {$insql}",
+                $params,
+                '',
+                'id, questiontext, questiontextformat'
+            );
+            foreach ($questions as $q) {
+                $texts[$q->id] = $plain($q->questiontext, (int)$q->questiontextformat);
+            }
+            if ($questions) {
+                [$insql, $params] = $DB->get_in_or_equal(array_keys($questions), SQL_PARAMS_NAMED);
+                $records = $DB->get_records_select(
+                    'playerpile_question_answers',
+                    "questionid {$insql}",
+                    $params,
+                    '',
+                    'id, answertext, answerformat'
+                );
+                foreach ($records as $a) {
+                    $answers[$a->id] = $plain($a->answertext, (int)$a->answerformat);
+                }
+            }
+        }
+        return [$texts, $answers];
     }
 
     /**

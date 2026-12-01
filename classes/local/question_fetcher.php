@@ -32,10 +32,9 @@ namespace mod_playerpile\local;
  */
 class question_fetcher {
     /**
-     * Draws one random approved question id for the instance, or null if none exist. The
-     * caller (draw_question.php) is the only thing that ever decides which question is "in
-     * play" — the client never chooses, so it cannot name an arbitrary questionid to
-     * validate_answer's forwhom=boss path.
+     * Draws one random approved question id for the instance, or null if none exist. The server
+     * (question_service::draw()) is the only thing that ever decides which question is in play: the
+     * client never names a question id.
      *
      * With a phase (a Campaign phase), the draw is from the approved questions whose phase is that one or any
      * phase and, with a level too, whose level is that one or any level; when none of them exists, from every
@@ -132,55 +131,10 @@ class question_fetcher {
     }
 
     /**
-     * Returns the formatted question text, or an empty string if the question is gone.
-     *
-     * @param int $questionid The question ID.
-     * @param \context $context Context for formatting.
-     * @return string
-     */
-    public static function get_question_text(int $questionid, \context $context): string {
-        global $DB;
-
-        $q = $DB->get_record('playerpile_questions', ['id' => $questionid], 'questiontext, questiontextformat');
-        if (!$q) {
-            return '';
-        }
-        return self::format_with_files($q->questiontext, $q->questiontextformat, $context, 'questiontext', $questionid);
-    }
-
-    /**
-     * Returns the formatted text of one answer, validated to belong to the given question
-     * first — never by isolated PK. Returns an empty string both when the answer is gone
-     * and when it belongs to a different question, the same "caller cannot tell why" shape
-     * get_hint_text() uses. Without this, an answerid from any question on the site could be
-     * logged/echoed back as the student's own "chosen answer" text: is_answer_correct()
-     * already scoped its correctness check by questionid, but this lookup did not, so the
-     * correctness result stayed honest while the logged/returned text did not.
-     *
-     * @param int $answerid The answer ID.
-     * @param int $questionid The question the answer must belong to.
-     * @param \context $context Context for formatting.
-     * @return string
-     */
-    public static function get_answer_text(int $answerid, int $questionid, \context $context): string {
-        global $DB;
-
-        $answer = $DB->get_record('playerpile_question_answers', [
-            'id'         => $answerid,
-            'questionid' => $questionid,
-        ], 'answertext, answerformat');
-        if (!$answer) {
-            return '';
-        }
-        return self::format_with_files($answer->answertext, $answer->answerformat, $context, 'answertext', $answerid);
-    }
-
-    /**
      * Returns the formatted hint text for a question, validating it belongs to the given
      * instance before reading it — never by isolated PK. Returns null both when the question
      * does not belong to the instance and when it has no hint, so the caller cannot tell the
-     * two apart from the return value alone (use_stock.php raises its own error either
-     * way, without leaking which case it was).
+     * two apart from the return value alone.
      *
      * @param int $questionid The question ID.
      * @param int $playerpileid The instance the question must belong to.
@@ -200,57 +154,6 @@ class question_fetcher {
         }
 
         return format_text($hint, FORMAT_PLAIN, ['context' => $context]);
-    }
-
-    /**
-     * Returns the qtype of a question ('multichoice' or 'truefalse'), or null if unknown.
-     *
-     * @param int $questionid The question ID.
-     * @return string|null
-     */
-    public static function get_question_type(int $questionid): ?string {
-        global $DB;
-
-        $qtype = $DB->get_field('playerpile_questions', 'qtype', ['id' => $questionid]);
-
-        return $qtype !== false ? (string) $qtype : null;
-    }
-
-    /**
-     * Returns every answer ID for a question, in id order. Used server-side to draw the
-     * boss's guess without the client ever choosing it (Blind JSON).
-     *
-     * @param int $questionid The question ID.
-     * @return int[]
-     */
-    public static function get_answer_ids(int $questionid): array {
-        global $DB;
-
-        return array_map('intval', $DB->get_fieldset_select(
-            'playerpile_question_answers',
-            'id',
-            'questionid = :qid ORDER BY id ASC',
-            ['qid' => $questionid]
-        ));
-    }
-
-    /**
-     * Returns the ID of the correct answer for the question (for post-submission feedback only).
-     *
-     * @param int $questionid The question ID.
-     * @return int|null The answer ID with iscorrect = 1, or null if none found.
-     */
-    public static function get_correct_answer_id(int $questionid): ?int {
-        global $DB;
-
-        $records = $DB->get_records_sql(
-            "SELECT id FROM {playerpile_question_answers} WHERE questionid = :qid AND iscorrect = 1 ORDER BY id ASC",
-            ['qid' => $questionid],
-            0,
-            1
-        );
-
-        return empty($records) ? null : (int) reset($records)->id;
     }
 
     /**
@@ -308,9 +211,8 @@ class question_fetcher {
                     (int) $q->id
                 ),
                 'options' => $options,
-                // Whether a hint exists, not its text — the text itself is only ever sent
-                // after use_stock(type=hint) authorizes the use (Blind JSON: the client
-                // learns nothing it has not spent stock on).
+                // Whether a hint exists, not its text: the text itself is only sent after a wrong answer or a hint
+                // bought with a PlayerHUD item (Blind JSON).
                 'hashint' => $q->hint !== null && trim($q->hint) !== '',
             ];
         }
@@ -339,7 +241,7 @@ class question_fetcher {
     ): string {
         global $CFG;
         // Not loaded by lib/setup.php; play.php gets it as a side effect of rendering Mustache,
-        // but the AJAX web service path (draw_question, validate_answer) does not.
+        // but the web service path (draw_question, answer_question) does not.
         require_once($CFG->libdir . '/filelib.php');
 
         $text = file_rewrite_pluginfile_urls($text, 'pluginfile.php', $context->id, 'mod_playerpile', $filearea, $itemid);

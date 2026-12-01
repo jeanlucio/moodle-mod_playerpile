@@ -79,7 +79,9 @@ class card_form extends \moodleform {
     public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
         $text = trim(html_entity_decode(strip_tags($data['content_editor']['text'] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-        if ($text === '' && !preg_match('/<img\b/i', $data['content_editor']['text'] ?? '')) {
+        // A non-breaking space the editor leaves behind (&nbsp;) is not content either.
+        $blank = preg_replace('/[\s\x{00A0}]+/u', '', $text) === '';
+        if ($blank && !preg_match('/<img\b/i', $data['content_editor']['text'] ?? '')) {
             $errors['content_editor'] = get_string('required');
         } else if (\core_text::strlen($text) > card_repository::MAX_LENGTH) {
             $errors['content_editor'] = get_string('cardtoolong', 'mod_playerpile', card_repository::MAX_LENGTH);

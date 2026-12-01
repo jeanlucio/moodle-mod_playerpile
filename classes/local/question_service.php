@@ -70,6 +70,7 @@ class question_service {
 ): array {
             global $DB;
             $attempt = attempt_manager::own_attempt($playerpile, $userid, $attemptid);
+            self::drop_unservable($playerpile, $attempt);
             [$log, $result] = attempt_manager::merge_and_replay($attempt, $offset, $events);
             $DB->update_record('playerpile_attempts', (object)[
                 'id' => $attempt->id,
@@ -191,6 +192,27 @@ class question_service {
                 'feedback' => $feedback,
             ];
         });
+    }
+
+    /**
+     * Forgets the questions drawn and still unanswered in an attempt that can no longer be served: deleted by the
+     * teacher, or disapproved (by hand or by a question bank sync) while the student had them open.
+     *
+     * Served again they would fail every time, and an open question tile would stop the phase from ever being won.
+     * Without the row the replay sees the trio (or the help) waiting again, so the next draw asks another question.
+     *
+     * @param \stdClass $playerpile Activity instance.
+     * @param \stdClass $attempt The attempt.
+     * @return void
+     */
+    private static function drop_unservable(\stdClass $playerpile, \stdClass $attempt): void {
+        global $DB;
+        $DB->delete_records_select(
+            'playerpile_attempt_questions',
+            'attemptid = :attemptid AND correct IS NULL AND questionid NOT IN (
+                SELECT id FROM {playerpile_questions} WHERE playerpileid = :playerpileid AND approved = 1)',
+            ['attemptid' => $attempt->id, 'playerpileid' => $playerpile->id]
+        );
     }
 
     /**

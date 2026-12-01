@@ -80,6 +80,7 @@ final class provider_test extends provider_testcase {
                 'addedby' => 0, 'timecreated' => $now, 'timemodified' => $now]);
         $DB->insert_record('playerpile_attempt_questions', (object)['attemptid' => $attemptid, 'questionid' => $questionid,
             'purpose' => 'tile', 'booster' => '', 'eventoffset' => 0, 'correct' => 1, 'timeanswered' => $now,
+            'answerid' => $DB->get_field('playerpile_question_answers', 'id', ['questionid' => $questionid, 'iscorrect' => 1]),
             'timecreated' => $now, 'timemodified' => $now]);
         $DB->insert_record('playerpile_attempt_cards', (object)['attemptid' => $attemptid, 'cardid' => $cardid,
             'eventoffset' => 0, 'timeviewed' => $now, 'timecreated' => $now, 'timemodified' => $now]);
@@ -212,6 +213,9 @@ final class provider_test extends provider_testcase {
         $this->assertSame('inprogress', $data->attempts[0]['status']);
         $this->assertCount(1, $data->attempts[0]['questions']);
         $this->assertSame('Yes', $data->attempts[0]['questions'][0]['correct']);
+        $this->assertSame('Q', $data->attempts[0]['questions'][0]['question']);
+        $this->assertSame('True', $data->attempts[0]['questions'][0]['answer']);
+        $this->assertNotSame('-', $data->attempts[0]['questions'][0]['timeanswered']);
         $this->assertCount(1, $data->attempts[0]['cardsopened']);
         $this->assertSame(['help', 'undo', 1], [$data->hudspends[0]['purpose'], $data->hudspends[0]['booster'],
             $data->hudspends[0]['qty']]);

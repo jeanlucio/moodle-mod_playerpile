@@ -1,0 +1,39 @@
+# Each entry needs an image at docs/assets/img/screenshots/<file>, plus an
+# English and a Portuguese caption. The screenshots.md pages (en/pt) loop over
+# this list, so adding a new screenshot never touches the gallery markup.
+- file: lobby.jpg
+  caption_en: "The Lobby: the phases won out of the Campaign's, the next phase, the defeats left, Play, How to play and the shelf with the information already opened"
+  caption_pt: "O Lobby: as fases vencidas entre as da Campanha, a próxima fase, as derrotas restantes, Jogar, Como jogar e a estante com as informações já abertas"
+- file: gameplay.jpg
+  caption_en: "A phase in progress at Level 1, Phase 1: the layered tiles over the level's scenery, the tray at the top and the helps with the free helps left; the focus ring shows the keyboard position"
+  caption_pt: "Uma fase em andamento no Nível 1, Fase 1: as peças em camadas sobre o cenário do nível, a bandeja no alto e as ajudas com as ajudas grátis restantes; o anel de foco mostra a posição do teclado"
+- file: question.jpg
+  caption_en: "The question of a \"?\" trio, with the teacher's hint bought with a PlayerHUD item before answering"
+  caption_pt: "A questão de um trio de \"?\", com a dica do professor comprada com um item do PlayerHUD antes de responder"
+- file: information.jpg
+  caption_en: "The information a book trio opens, written by the teacher or drafted with AI"
+  caption_pt: "A informação que um trio de livros abre, escrita pelo professor ou rascunhada com IA"
+- file: help-item.jpg
+  caption_en: "With no free help left, the game offers to pay the help with the activity's PlayerHUD item or to answer a question"
+  caption_pt: "Sem ajuda grátis, o jogo oferece pagar a ajuda com o item do PlayerHUD da atividade ou responder a uma questão"
+- file: phase-won.jpg
+  caption_en: "A phase won: on to the next phase or back to the Lobby"
+  caption_pt: "Fase vencida: seguir para a próxima fase ou voltar ao Lobby"
+- file: howtoplay.jpg
+  caption_en: "How to play, opened on its own the first time a user plays any PlayerPile on the site"
+  caption_pt: "Como jogar, aberto sozinho na primeira vez que um usuário joga qualquer PlayerPile do site"
+- file: report.jpg
+  caption_en: "The teacher's report: each student's current phase, phases won, wins and defeats, right answers, helps used and information opened"
+  caption_pt: "O relatório do professor: fase atual de cada estudante, fases vencidas, vitórias e derrotas, acertos, ajudas usadas e informações abertas"
+- file: questions.jpg
+  caption_en: "Manage questions: the activity's own bank, imported from the Question Bank, written by hand or generated with AI, per level and phase"
+  caption_pt: "Gerenciar questões: o banco próprio da atividade, importado do Banco de Questões, escrito à mão ou gerado por IA, por nível e fase"
+- file: information-page.jpg
+  caption_en: "Manage information: the pieces of information the book tiles open, with Generate with AI"
+  caption_pt: "Gerenciar informações: as informações que as peças de livro abrem, com Gerar com IA"
+- file: settings.jpg
+  caption_en: "Gameplay settings: first and last level, maximum defeats, question and information trios per phase, free helps and the helps that are on"
+  caption_pt: "Configurações de jogabilidade: nível inicial e final, máximo de derrotas, trios de pergunta e de informação por fase, ajudas grátis e as ajudas ligadas"
+- file: settings-playerhud.jpg
+  caption_en: "PlayerHUD integration, shown only with the block in the course: an item and a quantity for each resource"
+  caption_pt: "Integração com o PlayerHUD, mostrada só com o bloco no curso: um item e uma quantidade para cada recurso"

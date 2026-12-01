@@ -304,4 +304,40 @@ final class question_service_test extends \advanced_testcase {
         $attempt = attempt_manager::start($this->playerpile, (int)$this->student->id);
         $this->assertSame(0, (int)$attempt->questiontrios);
     }
+
+    /**
+     * A question deleted or disapproved while the student had it open is replaced by another on the next draw, so the
+     * phase can still be won.
+     *
+     * @return void
+     */
+    public function test_open_question_removed_by_the_teacher(): void {
+        global $DB;
+        questions_repository::add_question(
+            (int)$this->playerpile->id,
+            'truefalse',
+            'Is water wet?',
+            '',
+            [['text' => 'True', 'iscorrect' => true], ['text' => 'False', 'iscorrect' => false]],
+            2
+        );
+        $attempt = attempt_manager::start($this->playerpile, (int)$this->student->id);
+        [$events, $trios] = $this->solution($attempt);
+        $first = $this->draw($attempt, 0, array_slice($events, 0, $trios[0]), 'tile');
+        $drawnid = (int)$DB->get_field('playerpile_attempt_questions', 'questionid', ['id' => $first['attemptquestionid']]);
+
+        questions_repository::delete_question($drawnid);
+        $second = $this->draw($attempt, $trios[0], [], 'tile');
+        $this->assertNotSame($first['attemptquestionid'], $second['attemptquestionid']);
+        $this->assertFalse($DB->record_exists('playerpile_attempt_questions', ['id' => $first['attemptquestionid']]));
+
+        // The replacement is disapproved too: the next draw finds nothing left to ask.
+        $DB->set_field('playerpile_questions', 'approved', 0, ['playerpileid' => $this->playerpile->id]);
+        try {
+            $this->draw($attempt, $trios[0], [], 'tile');
+            $this->fail('No question is left to ask.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('noquestiontoask', $e->errorcode);
+        }
+    }
 }
