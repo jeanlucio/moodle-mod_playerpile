@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>pix/sounds/music.mp3</location>
+    <name>King's Feast (RandomMind)</name>
+    <license>CC0</license>
+    <version></version>
+    <licenseversion></licenseversion>
+  </library>
+  <library>
+    <location>pix/sounds/swap.mp3</location>
+    <name>RPG sounds (Kenney)</name>
+    <license>CC0</license>
+    <version></version>
+    <licenseversion></licenseversion>
+  </library>
+  <library>
+    <location>pix/sounds/match.mp3</location>
+    <name>Interface Sounds (Kenney)</name>
+    <license>CC0</license>
+    <version></version>
+    <licenseversion></licenseversion>
+  </library>
+</libraries>

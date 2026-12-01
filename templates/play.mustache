@@ -1,0 +1,36 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_playerpile/play
+
+    The container the game is drawn in by mod_playerpile/game_boot.
+
+    Context variables required for this template:
+    * cmid - Course module id.
+    * pixurl - Base URL of the plugin's pix folder.
+    * lobbyurl - URL of the activity page.
+
+    Example context (json):
+    {
+        "cmid": 12,
+        "pixurl": "https://example.com/mod/playerpile/pix",
+        "lobbyurl": "https://example.com/mod/playerpile/view.php?id=12"
+    }
+}}
+<div class="pl-game" data-region="playerpile-game" data-cmid="{{cmid}}" data-pixurl="{{pixurl}}" data-lobbyurl="{{lobbyurl}}">
+    <p class="pl-loading">{{#str}} loading, mod_playerpile {{/str}}</p>
+</div>

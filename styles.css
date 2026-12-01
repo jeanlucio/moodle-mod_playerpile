@@ -1,0 +1,220 @@
+/**
+ * This file is part of Moodle - https://moodle.org/
+ *
+ * Moodle is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Moodle is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+ */
+/**
+ * Styles for PlayerPile.
+ *
+ * @package    mod_playerpile
+ * @copyright  2026 Jean Lúcio
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+.path-mod-playerpile .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* The game container takes the stage's shape once the script picks it; the stage scales to fill it. */
+.path-mod-playerpile .pl-game {
+    position: relative;
+    width: 100%;
+    min-height: 12rem;
+    background-color: var(--pl-game-bg, #1b2a1b);
+    border-radius: 0.5rem;
+    overflow: hidden;
+}
+
+.path-mod-playerpile .pl-game.is-portrait {
+    max-width: 540px;
+    margin-inline: auto;
+    aspect-ratio: 540 / 960;
+    max-height: 90vh;
+}
+
+.path-mod-playerpile .pl-game.is-landscape {
+    aspect-ratio: 1280 / 720;
+}
+
+.path-mod-playerpile .pl-loading {
+    padding: 2rem;
+    color: var(--bs-white, #fff);
+    text-align: center;
+}
+
+/* The stage: the game's own coordinate space, scaled by --pl-stage-scale. Left to right whatever the page language. */
+.path-mod-playerpile .pl-stage {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    direction: ltr;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: var(--bs-white, #fff);
+}
+
+.path-mod-playerpile .pl-stage-design {
+    position: absolute;
+    inset-block-start: var(--pl-stage-y, 0);
+    inset-inline-start: var(--pl-stage-x, 0);
+    width: var(--pl-stage-w);
+    height: var(--pl-stage-h);
+    transform-origin: 0 0;
+    transform: scale(var(--pl-stage-scale, 1));
+}
+
+.path-mod-playerpile .pl-stage-layer {
+    position: absolute;
+    inset: 0;
+    /* A layer covers the whole stage; only what is made to be pressed takes the pointer. */
+    pointer-events: none;
+}
+
+.path-mod-playerpile .pl-stage-layer button {
+    pointer-events: auto;
+}
+
+.path-mod-playerpile .pl-stage-veil {
+    position: absolute;
+    inset: 0;
+    background-color: var(--bs-black, #000);
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Every element on the stage sits at --x, --y with size --w, --h, in the stage's coordinates. */
+.path-mod-playerpile .pl-stage .pl-el {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--w);
+    height: var(--h);
+    box-sizing: border-box;
+}
+
+.path-mod-playerpile .pl-scenery {
+    position: absolute;
+    inset: 0;
+    background-repeat: no-repeat;
+    background-size: auto 100%;
+}
+
+/* Darkens the scenery a little so the tiles and the header stand out on the brightest stages. */
+.path-mod-playerpile .pl-scenery-shade {
+    position: absolute;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.25);
+}
+
+.path-mod-playerpile .pl-header {
+    display: flex;
+    align-items: center;
+    padding-inline: 0.75rem;
+    font-size: 1.4rem;
+    font-weight: 700;
+    background-color: rgba(0, 0, 0, 0.55);
+    border-radius: 0.5rem;
+}
+
+.path-mod-playerpile .pl-sound {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    color: var(--bs-white, #fff);
+    background-color: rgba(0, 0, 0, 0.55);
+    border: 0;
+    border-radius: 0.5rem;
+}
+
+.path-mod-playerpile .pl-tray {
+    background-color: rgba(43, 28, 14, 0.85);
+    border: 3px solid var(--pl-wood, #8a6a3a);
+    border-radius: 0.75rem;
+}
+
+.path-mod-playerpile .pl-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(255, 255, 255, 0.12);
+    border-radius: 0.5rem;
+}
+
+.path-mod-playerpile .pl-slot.is-locked {
+    background-color: rgba(0, 0, 0, 0.45);
+    background-image: repeating-linear-gradient(45deg, transparent 0 6px, rgba(255, 255, 255, 0.08) 6px 12px);
+}
+
+.path-mod-playerpile .pl-slot .pl-figure {
+    width: 82%;
+    height: 82%;
+    object-fit: contain;
+}
+
+/* A tile: cream face with a darker edge below, the look of the figures' frame. */
+.path-mod-playerpile .pl-tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background-color: var(--pl-tile-face, #f3e6c4);
+    border: 2px solid var(--pl-wood, #8a6a3a);
+    border-bottom-width: 6px;
+    border-radius: 12%;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+}
+
+.path-mod-playerpile .pl-tile .pl-figure {
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.path-mod-playerpile .pl-tile.is-blocked {
+    cursor: default;
+    filter: brightness(0.55);
+}
+
+/* A fully covered tile shows only its back; its figure is not in the page. */
+.path-mod-playerpile .pl-tile.is-covered {
+    background-color: var(--pl-tile-back, #c9b88f);
+}
+
+.path-mod-playerpile .pl-tile:focus-visible {
+    outline: 3px solid var(--bs-warning, #ffc107);
+    outline-offset: 2px;
+}
+
+.path-mod-playerpile .pl-ghost {
+    z-index: 10;
+}
+
+.path-mod-playerpile .pl-lobby {
+    margin-block: 1.5rem;
+    text-align: center;
+}
+
+.path-mod-playerpile .pl-progress {
+    font-size: 1.2rem;
+}

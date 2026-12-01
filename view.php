@@ -50,5 +50,13 @@ $PAGE->set_title(format_string($instance->name));
 $PAGE->set_heading(format_string($course->fullname));
 $PAGE->set_pagelayout('incourse');
 
+$next = \mod_playerpile\local\attempt_manager::next_phase($instance, (int)$USER->id);
+
 echo $OUTPUT->header();
+echo $OUTPUT->render_from_template('mod_playerpile/lobby', [
+    'complete' => $next === null,
+    'progress' => $next ? get_string('nextphaselabel', 'mod_playerpile', (object)$next) : '',
+    'canplay' => has_capability('mod/playerpile:play', $context),
+    'playurl' => (new moodle_url('/mod/playerpile/play.php', ['id' => $cm->id]))->out(false),
+]);
 echo $OUTPUT->footer();
