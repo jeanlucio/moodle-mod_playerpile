@@ -29,21 +29,20 @@ namespace mod_playerpile\local;
  *
  * The grade is the share of the campaign's phases won, times the maximum grade. With "consider answers", it is also
  * multiplied by the share of right answers among every question answered (question trios and helps), so it can only
- * go down. Phases won above the activity's current number of levels do not count, so lowering the levels lowers the
- * total for everyone and raising them reopens the campaign.
+ * go down. Only the phases won inside the activity's current level range count, so moving the range recomputes everyone's
+ * grade and phases won outside it count again if the range comes back to them.
  */
 class grade_calculator {
     /**
      * A student's raw grade and the date of the work behind it, from their attempts.
      *
-     * @param \stdClass $playerpile Activity instance (levels, grade, considererrors).
+     * @param \stdClass $playerpile Activity instance (startlevel, endlevel, grade, considererrors).
      * @param \stdClass[] $attempts The student's attempts: attemptlevel, attemptphase, status, questionscorrect,
      *     questionstotal, timefinished.
      * @return array|null ['rawgrade' => float, 'datesubmitted' => int|null], or null when no attempt is over yet.
      */
     public static function grade(\stdClass $playerpile, array $attempts): ?array {
-        $levels = max(1, min(layout_repository::LEVELS, (int)$playerpile->levels));
-        $total = $levels * layout_repository::PHASES;
+        $total = level_range::total_phases($playerpile);
         $firstwin = [];
         $finished = false;
         $correct = 0;
@@ -54,7 +53,7 @@ class grade_calculator {
             if ($attempt->status === 'won' || $attempt->status === 'lost') {
                 $finished = true;
             }
-            if ($attempt->status !== 'won' || (int)$attempt->attemptlevel > $levels) {
+            if ($attempt->status !== 'won' || !level_range::contains($playerpile, (int)$attempt->attemptlevel)) {
                 continue;
             }
             $key = (int)$attempt->attemptlevel * 100 + (int)$attempt->attemptphase;
@@ -78,7 +77,7 @@ class grade_calculator {
     }
 
     /**
-     * How many phases of the campaign a student has won, within the activity's current levels.
+     * How many phases of the campaign a student has won, within the activity's current level range.
      *
      * @param \stdClass $playerpile Activity instance.
      * @param int $userid Student.
@@ -86,12 +85,13 @@ class grade_calculator {
      */
     public static function phases_won(\stdClass $playerpile, int $userid): int {
         global $DB;
-        $levels = max(1, min(layout_repository::LEVELS, (int)$playerpile->levels));
+        [$first, $last] = level_range::of($playerpile);
         return (int)$DB->get_field_sql(
             "SELECT COUNT(DISTINCT attemptlevel * 100 + attemptphase)
                FROM {playerpile_attempts}
-              WHERE playerpileid = :ppid AND userid = :userid AND status = :won AND attemptlevel <= :levels",
-            ['ppid' => $playerpile->id, 'userid' => $userid, 'won' => 'won', 'levels' => $levels]
+              WHERE playerpileid = :ppid AND userid = :userid AND status = :won
+                AND attemptlevel >= :first AND attemptlevel <= :last",
+            ['ppid' => $playerpile->id, 'userid' => $userid, 'won' => 'won', 'first' => $first, 'last' => $last]
         );
     }
 }

@@ -167,12 +167,38 @@ final class attempt_manager_test extends \advanced_testcase {
     }
 
     /**
+     * A Campaign of levels 4 to 6 starts at 4-1; lowering the first level afterwards sends the student to the phases
+     * the range added before going on (CA22).
+     *
+     * @return void
+     */
+    public function test_level_range_progression(): void {
+        global $DB;
+        [$playerpile, $student] = $this->setup_activity(['startlevel' => 4, 'endlevel' => 6]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('mod_playerpile');
+
+        $attempt = attempt_manager::start($playerpile, (int)$student->id);
+        $this->assertSame([4, 1], [(int)$attempt->attemptlevel, (int)$attempt->attemptphase]);
+        // Level n keeps its own scenery whatever the range: level 4 is the desert.
+        $this->assertSame('desert', attempt_manager::client_data($attempt)['stage']);
+        $generator->play_phase($playerpile, (int)$student->id);
+        $result = $generator->play_phase($playerpile, (int)$student->id);
+        $this->assertSame(['level' => 4, 'phase' => 3], $result['next']);
+
+        $DB->set_field('playerpile', 'startlevel', 3, ['id' => $playerpile->id]);
+        $playerpile = $DB->get_record('playerpile', ['id' => $playerpile->id]);
+        $this->assertSame(['level' => 3, 'phase' => 1], attempt_manager::next_phase($playerpile, (int)$student->id));
+        $attempt = attempt_manager::start($playerpile, (int)$student->id);
+        $this->assertSame([3, 1], [(int)$attempt->attemptlevel, (int)$attempt->attemptphase]);
+    }
+
+    /**
      * With one level, winning its ten phases completes the campaign.
      *
      * @return void
      */
     public function test_campaign_completes(): void {
-        [$playerpile, $student] = $this->setup_activity(['levels' => 1]);
+        [$playerpile, $student] = $this->setup_activity(['endlevel' => 1]);
         for ($phase = 1; $phase <= 10; $phase++) {
             $attempt = attempt_manager::start($playerpile, (int)$student->id);
             $this->assertSame($phase, (int)$attempt->attemptphase);

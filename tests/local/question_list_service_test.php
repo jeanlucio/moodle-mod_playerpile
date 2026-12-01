@@ -225,7 +225,7 @@ final class question_list_service_test extends \advanced_testcase {
         global $PAGE;
 
         $this->resetAfterTest();
-        [$instance, $context] = $this->make_instance_and_context(['levels' => 3]);
+        [$instance, $context] = $this->make_instance_and_context(['endlevel' => 3]);
         $answers = [['text' => 'A', 'iscorrect' => true], ['text' => 'B', 'iscorrect' => false]];
         $add = fn(\stdClass $instance, string $text, int $level, int $phase) => questions_repository::add_question(
             (int) $instance->id,

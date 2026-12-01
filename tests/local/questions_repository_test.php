@@ -1050,7 +1050,7 @@ final class questions_repository_test extends \advanced_testcase {
      *
      * @return void
      */
-    public function test_set_level_bulk_is_scoped_and_levels_past_the_campaign_are_counted(): void {
+    public function test_set_level_bulk_is_scoped_and_levels_outside_the_range_are_counted(): void {
         $this->resetAfterTest();
         $answers = [['text' => 'A', 'iscorrect' => true], ['text' => 'B', 'iscorrect' => false]];
         $one = questions_repository::add_question(7, 'multichoice', 'Q1?', '', $answers, 42);
@@ -1065,9 +1065,10 @@ final class questions_repository_test extends \advanced_testcase {
         $this->assertSame(0, (int) questions_repository::get_question($untouched, 7)->questionlevel);
         $this->assertSame(0, (int) questions_repository::get_question($foreign, 9)->questionlevel);
 
-        $this->assertSame(2, questions_repository::count_beyond_levels(7, 3));
-        $this->assertSame(0, questions_repository::count_beyond_levels(7, 5));
-        $this->assertSame(0, questions_repository::count_beyond_levels(9, 1));
+        $this->assertSame(2, questions_repository::count_outside_levels(7, 1, 3));
+        $this->assertSame(2, questions_repository::count_outside_levels(7, 6, 10));
+        $this->assertSame(0, questions_repository::count_outside_levels(7, 5, 5));
+        $this->assertSame(0, questions_repository::count_outside_levels(9, 2, 2));
 
         questions_repository::set_level_bulk([$one], 7, 0);
         $this->assertSame(0, (int) questions_repository::get_question($one, 7)->questionlevel);

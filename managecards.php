@@ -72,7 +72,7 @@ if ($action === 'edit') {
     }
     $form = new card_form(new moodle_url($baseurl), [
         'context' => $context,
-        'maxlevels' => (int)$instance->levels,
+        'levelrange' => \mod_playerpile\local\level_range::of($instance),
         'cardlevel' => $card ? (int)$card->cardlevel : 0,
     ]);
     if ($form->is_cancelled()) {
@@ -106,7 +106,8 @@ if ($action === 'edit') {
     exit;
 }
 
-$levels = question_form::level_options((int)$instance->levels, 10);
+// Labels for every level a card can hold, including one outside the current range.
+$levels = question_form::level_options([1, \mod_playerpile\local\layout_repository::LEVELS]);
 $phases = question_form::phase_options();
 $rows = [];
 foreach (card_repository::get_cards((int)$instance->id) as $card) {

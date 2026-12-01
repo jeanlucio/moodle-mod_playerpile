@@ -74,12 +74,9 @@ class question_list_service {
         ?int $level = null
     ): array {
         $viewparams = $viewparams ?: ['id' => $cmid];
-        // Only a Campaign has levels: a Single Match lists, filters and sets the phase alone, as it always did.
-        $maxlevels = (int) $instance->levels;
-        $haslevels = $maxlevels > 0;
-        if (!$haslevels) {
-            $level = null;
-        }
+        // Every PlayerPile activity is a Campaign with a level range (level_range).
+        $range = level_range::of($instance);
+        $haslevels = true;
         $perpage = questions_repository::MANAGE_PERPAGE;
         $pool = questions_repository::get_questions_for_management(
             (int) $instance->id,
@@ -183,8 +180,8 @@ class question_list_service {
 
         $filtersactive = $phase !== null || $status !== null || $level !== null;
         $clearparams = array_diff_key($viewparams, ['level' => 1, 'phase' => 1, 'status' => 1]);
-        $beyond = $haslevels ? questions_repository::count_beyond_levels((int) $instance->id, $maxlevels) : 0;
-        $levellabels = question_form::level_options($maxlevels);
+        $beyond = questions_repository::count_outside_levels((int) $instance->id, ...$range);
+        $levellabels = question_form::level_options($range);
 
         return [
             'cmid' => $cmid,
@@ -205,7 +202,7 @@ class question_list_service {
             'filterbutton' => get_string('filterbutton', 'mod_playerpile'),
             'haslevels' => $haslevels,
             'levelfilterlabel' => get_string('questionlevel', 'mod_playerpile'),
-            'levelfilteroptions' => self::level_filter_options($level, $maxlevels),
+            'levelfilteroptions' => self::level_filter_options($level, $range),
             'beyondlevelstext' => $beyond > 0 ? get_string('questionsbeyondlevels', 'mod_playerpile', $beyond) : '',
             'phasefilterlabel' => get_string('questionphase', 'mod_playerpile'),
             'phasefilteroptions' => self::phase_filter_options($phase),
@@ -336,18 +333,18 @@ class question_list_service {
 
     /**
      * The options of the level filter: every level, the questions meant for no level in particular, then each level
-     * of the Campaign.
+     * of the Campaign's range.
      *
      * @param int|null $selected The level the listing is filtered to (0 for none in particular), null for all.
-     * @param int $maxlevels The Campaign's number of levels.
+     * @param int[] $range The Campaign's first and last level.
      * @return array[] Each with value, label and selected.
      */
-    private static function level_filter_options(?int $selected, int $maxlevels): array {
+    private static function level_filter_options(?int $selected, array $range): array {
         $options = [
             ['value' => '', 'label' => get_string('filterlevel_all', 'mod_playerpile'), 'selected' => $selected === null],
             ['value' => 'none', 'label' => get_string('filterlevel_none', 'mod_playerpile'), 'selected' => $selected === 0],
         ];
-        for ($level = 1; $level <= $maxlevels; $level++) {
+        for ($level = $range[0]; $level <= $range[1]; $level++) {
             $options[] = [
                 'value' => (string) $level,
                 'label' => get_string('questionlevel_n', 'mod_playerpile', $level),

@@ -175,7 +175,7 @@ if ($action === 'edit' && $questionid) {
 $mform = new question_form($url, [
     'context' => $context,
     'answercount' => $editquestion ? count($editquestion->answers) : 0,
-    'maxlevels' => (int) $instance->levels,
+    'levelrange' => \mod_playerpile\local\level_range::of($instance),
     'questionlevel' => $editquestion ? (int) $editquestion->questionlevel : 0,
 ]);
 
@@ -353,7 +353,8 @@ if ($action === 'add' || $action === 'edit' || $mform->is_submitted()) {
             \mod_playerpile\local\ai_policy::agreed((int) $USER->id),
         ]);
         // The levels the AI form offers to mark the batch with, none outside a Campaign.
-        $PAGE->requires->js_call_amd('mod_playerpile/ai_generate', 'init', [$cmid, (int) $instance->levels]);
+        [$firstlevel, $lastlevel] = \mod_playerpile\local\level_range::of($instance);
+        $PAGE->requires->js_call_amd('mod_playerpile/ai_generate', 'init', [$cmid, $firstlevel, $lastlevel]);
     }
     $PAGE->requires->js_call_amd('mod_playerpile/managequestions', 'init');
     echo $OUTPUT->render_from_template('mod_playerpile/managequestions', $listcontext);

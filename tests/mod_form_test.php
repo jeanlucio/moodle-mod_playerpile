@@ -93,8 +93,8 @@ final class mod_form_test extends \advanced_testcase {
     public function test_new_activity_defaults(): void {
         $defaults = self::quickform($this->new_form())->_defaultValues;
 
-        $expected = ['levels' => 10, 'maxattempts' => 0, 'questiontrios' => 2, 'questionhints' => 1, 'booktrios' => 1,
-            'freeboosters' => 1, 'secondchance' => 1, 'hints' => 1, 'considererrors' => 0];
+        $expected = ['startlevel' => 1, 'endlevel' => 10, 'maxattempts' => 0, 'questiontrios' => 2, 'questionhints' => 1,
+            'booktrios' => 1, 'freeboosters' => 1, 'secondchance' => 1, 'hints' => 1, 'considererrors' => 0];
         foreach ($expected as $field => $value) {
             $this->assertEquals($value, $defaults[$field], $field);
         }
@@ -161,9 +161,9 @@ final class mod_form_test extends \advanced_testcase {
      */
     public function test_validation(): void {
         [$form, $instance] = $this->build_form();
-        $base = ['name' => 'Pile', 'levels' => 2, 'grade' => 100, 'maxattempts' => 0, 'modulename' => 'playerpile',
-            'instance' => $instance->id, 'coursemodule' => $instance->cmid, 'availabilityconditionsjson' => '',
-            'cmidnumber' => ''];
+        $base = ['name' => 'Pile', 'startlevel' => 1, 'endlevel' => 2, 'grade' => 100, 'maxattempts' => 0,
+            'modulename' => 'playerpile', 'instance' => $instance->id, 'coursemodule' => $instance->cmid,
+            'availabilityconditionsjson' => '', 'cmidnumber' => ''];
 
         $this->assertSame([], $form->validation($base, []));
         $this->assertSame([], $form->validation($base + ['completionphasesenabled' => 1, 'completionphases' => 20], []));
@@ -176,6 +176,14 @@ final class mod_form_test extends \advanced_testcase {
 
         $errors = $form->validation(['completionphasesenabled' => 1, 'completionphases' => 0] + $base, []);
         $this->assertArrayHasKey('completionphasesgroup', $errors);
+
+        // The last level cannot come before the first, and the completion rule counts the phases of the range.
+        $range = ['startlevel' => 6, 'endlevel' => 4] + $base;
+        $this->assertArrayHasKey('endlevel', $form->validation($range, []));
+        $range = ['startlevel' => 4, 'endlevel' => 6, 'completionphasesenabled' => 1, 'completionphases' => 30] + $base;
+        $this->assertSame([], $form->validation($range, []));
+        $range['completionphases'] = 31;
+        $this->assertArrayHasKey('completionphasesgroup', $form->validation($range, []));
     }
 
     /**

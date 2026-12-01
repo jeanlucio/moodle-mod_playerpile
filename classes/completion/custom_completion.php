@@ -28,7 +28,7 @@ use core_completion\activity_custom_completion;
 use mod_playerpile\local\grade_calculator;
 
 /**
- * "Win N phases": complete when the student has won that many phases of the campaign, within its current levels.
+ * "Win N phases": complete when the student has won that many phases of the campaign, within its current level range.
  */
 class custom_completion extends activity_custom_completion {
     #[\Override]
@@ -36,7 +36,7 @@ class custom_completion extends activity_custom_completion {
         global $DB;
         $this->validate_rule($rule);
         $required = (int)$this->cm->customdata['customcompletionrules'][$rule];
-        $playerpile = $DB->get_record('playerpile', ['id' => $this->cm->instance], 'id, levels', MUST_EXIST);
+        $playerpile = $DB->get_record('playerpile', ['id' => $this->cm->instance], 'id, startlevel, endlevel', MUST_EXIST);
         $won = grade_calculator::phases_won($playerpile, $this->userid);
         return $won >= $required ? COMPLETION_COMPLETE : COMPLETION_INCOMPLETE;
     }

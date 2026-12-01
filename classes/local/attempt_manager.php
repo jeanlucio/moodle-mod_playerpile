@@ -27,8 +27,8 @@ namespace mod_playerpile\local;
 /**
  * Starts, resumes, checkpoints and finishes attempts (SCOPE sections 4.5, 4.6 and 4.10).
  *
- * A student plays the campaign in order: the next phase is the one after the last phase won, up to the activity's
- * number of levels. One attempt is in progress at a time; it keeps its seed, the settings it started under and the
+ * A student plays the campaign in order: the next phase is the first one of the activity's level range not won yet
+ * (level_range). One attempt is in progress at a time; it keeps its seed, the settings it started under and the
  * event log, so closing the tab and coming back rebuilds the same board. Every call replays the log with the
  * authoritative rules and refuses a log the rules reject. Every write runs under a lock per student and activity, so
  * two tabs can never create two attempts or merge the same events twice.
@@ -42,42 +42,31 @@ class attempt_manager {
     private const LOCK_TIMEOUT = 5;
 
     /**
-     * The next phase of the student's campaign, or null when every phase is won.
+     * The next phase of the student's campaign, or null when every phase of the level range is won.
      *
      * @param \stdClass $playerpile Activity instance.
      * @param int $userid Student.
      * @return array|null ['level' => int, 'phase' => int]
      */
     public static function next_phase(\stdClass $playerpile, int $userid): ?array {
-        global $DB;
-        $best = (int)$DB->get_field_sql(
-            "SELECT MAX(attemptlevel * 100 + attemptphase)
-               FROM {playerpile_attempts}
-              WHERE playerpileid = :playerpileid AND userid = :userid AND status = :won",
-            ['playerpileid' => $playerpile->id, 'userid' => $userid, 'won' => 'won']
-        );
-        return self::next_after($playerpile, $best);
+        return level_range::next_unwon($playerpile, self::phases_won($playerpile, $userid));
     }
 
     /**
-     * The phase after the furthest one won, or null when it was the campaign's last.
+     * Every phase a student has won in the activity, at any level.
      *
      * @param \stdClass $playerpile Activity instance.
-     * @param int $best Furthest phase won, as level * 100 + phase; 0 when none.
-     * @return array|null ['level' => int, 'phase' => int]
+     * @param int $userid Student.
+     * @return int[] Phases as level * 100 + phase.
      */
-    public static function next_after(\stdClass $playerpile, int $best): ?array {
-        if ($best === 0) {
-            return ['level' => 1, 'phase' => 1];
-        }
-        $level = intdiv($best, 100);
-        $phase = $best % 100 + 1;
-        if ($phase > layout_repository::PHASES) {
-            $level++;
-            $phase = 1;
-        }
-        $levels = max(1, min(layout_repository::LEVELS, (int)$playerpile->levels));
-        return $level > $levels ? null : ['level' => $level, 'phase' => $phase];
+    public static function phases_won(\stdClass $playerpile, int $userid): array {
+        global $DB;
+        return array_map('intval', $DB->get_fieldset_sql(
+            "SELECT DISTINCT attemptlevel * 100 + attemptphase
+               FROM {playerpile_attempts}
+              WHERE playerpileid = :playerpileid AND userid = :userid AND status = :won",
+            ['playerpileid' => $playerpile->id, 'userid' => $userid, 'won' => 'won']
+        ));
     }
 
     /**

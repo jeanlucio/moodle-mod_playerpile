@@ -100,7 +100,7 @@ function playerpile_update_instance(stdClass $data, ?mod_playerpile_mod_form $mf
     playerpile_grade_item_update($playerpile);
 
     // Every input of the grade: when one changes, the grades already recorded are computed again.
-    foreach (['levels', 'grade', 'considererrors'] as $field) {
+    foreach (['startlevel', 'endlevel', 'grade', 'considererrors'] as $field) {
         if ((string)$playerpile->$field !== (string)$old->$field) {
             playerpile_update_grades($playerpile);
             break;

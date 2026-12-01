@@ -50,16 +50,19 @@ class mod_playerpile_mod_form extends moodleform_mod {
         $mform->addRule('name', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
         $this->standard_intro_elements();
 
-        $mform->addElement('header', 'campaignhdr', get_string('campaign', 'mod_playerpile'));
-        $mform->addElement('select', 'levels', get_string('levels', 'mod_playerpile'), self::range(1, 10));
-        $mform->setDefault('levels', 10);
-        $mform->addHelpButton('levels', 'levels', 'mod_playerpile');
+        $mform->addElement('header', 'gameplayheader', get_string('gameplayheader', 'mod_playerpile'));
+        $mform->setExpanded('gameplayheader');
+        $mform->addElement('select', 'startlevel', get_string('startlevel', 'mod_playerpile'), self::range(1, 10));
+        $mform->setDefault('startlevel', 1);
+        $mform->addHelpButton('startlevel', 'startlevel', 'mod_playerpile');
+        $mform->addElement('select', 'endlevel', get_string('endlevel', 'mod_playerpile'), self::range(1, 10));
+        $mform->setDefault('endlevel', 10);
+        $mform->addHelpButton('endlevel', 'endlevel', 'mod_playerpile');
         $mform->addElement('text', 'maxattempts', get_string('maxattempts', 'mod_playerpile'), ['size' => 4]);
         $mform->setType('maxattempts', PARAM_INT);
         $mform->setDefault('maxattempts', 0);
         $mform->addHelpButton('maxattempts', 'maxattempts', 'mod_playerpile');
 
-        $mform->addElement('header', 'contenthdr', get_string('content', 'mod_playerpile'));
         $mform->addElement('select', 'questiontrios', get_string('questiontrios', 'mod_playerpile'), self::range(0, 5));
         $mform->setDefault('questiontrios', 2);
         $mform->addHelpButton('questiontrios', 'questiontrios', 'mod_playerpile');
@@ -70,7 +73,6 @@ class mod_playerpile_mod_form extends moodleform_mod {
         $mform->setDefault('booktrios', 1);
         $mform->addHelpButton('booktrios', 'booktrios', 'mod_playerpile');
 
-        $mform->addElement('header', 'helpshdr', get_string('helps', 'mod_playerpile'));
         $mform->addElement('select', 'freeboosters', get_string('freeboosters', 'mod_playerpile'), self::range(0, 5));
         $mform->setDefault('freeboosters', 1);
         $mform->addHelpButton('freeboosters', 'freeboosters', 'mod_playerpile');
@@ -97,13 +99,18 @@ class mod_playerpile_mod_form extends moodleform_mod {
         if (isset($data['grade']) && (int)$data['grade'] < 0) {
             $errors['grade'] = get_string('error_gradescale', 'mod_playerpile');
         }
+        $first = (int)($data['startlevel'] ?? 1);
+        $last = (int)($data['endlevel'] ?? 10);
+        if ($first > $last) {
+            $errors['endlevel'] = get_string('error_levelrange', 'mod_playerpile');
+        }
         if ((int)($data['maxattempts'] ?? 0) < 0) {
             $errors['maxattempts'] = get_string('error_maxattempts', 'mod_playerpile');
         }
         $suffix = $this->get_suffix();
         if (!empty($data[self::RULE . 'enabled' . $suffix])) {
             $required = (int)($data[self::RULE . $suffix] ?? 0);
-            $total = (int)($data['levels'] ?? 10) * 10;
+            $total = max(1, $last - $first + 1) * 10;
             if ($required < 1 || $required > $total) {
                 $errors[self::RULE . 'group' . $suffix] = get_string('error_completionphases', 'mod_playerpile', $total);
             }

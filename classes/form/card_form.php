@@ -67,7 +67,7 @@ class card_form extends \moodleform {
             'select',
             'cardlevel',
             get_string('questionlevel', 'mod_playerpile'),
-            question_form::level_options((int)$this->_customdata['maxlevels'], (int)($this->_customdata['cardlevel'] ?? 0))
+            question_form::level_options($this->_customdata['levelrange'], (int)($this->_customdata['cardlevel'] ?? 0))
         );
         $mform->addElement('select', 'cardphase', get_string('questionphase', 'mod_playerpile'), question_form::phase_options());
         $mform->addHelpButton('cardphase', 'cardplacement', 'mod_playerpile');

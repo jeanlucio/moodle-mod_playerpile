@@ -87,17 +87,18 @@ class question_form extends \moodleform {
     }
 
     /**
-     * The levels a question can be meant for: any level, then each level of the Campaign. A level past the Campaign's
-     * last one that the question already holds stays on the list, so editing it does not silently move it.
+     * The levels a question or a card can be meant for: any level, then each level of the Campaign's range. A level
+     * outside the range that the item already holds stays on the list, so editing it does not silently move it.
      *
-     * @param int $maxlevels The Campaign's number of levels.
-     * @param int $current The level the question holds now, 0 for any.
+     * @param int[] $range The Campaign's first and last level (level_range::of()).
+     * @param int $current The level the item holds now, 0 for any.
      * @return string[] Level (0 for any) => label.
      */
-    public static function level_options(int $maxlevels, int $current = 0): array {
+    public static function level_options(array $range, int $current = 0): array {
+        [$first, $last] = $range;
         $options = [0 => get_string('questionlevel_any', 'mod_playerpile')];
-        for ($level = 1; $level <= max($maxlevels, $current); $level++) {
-            if ($level <= $maxlevels || $level === $current) {
+        for ($level = 1; $level <= max($last, $current); $level++) {
+            if (($level >= $first && $level <= $last) || $level === $current) {
                 $options[$level] = get_string('questionlevel_n', 'mod_playerpile', $level);
             }
         }
@@ -130,14 +131,13 @@ class question_form extends \moodleform {
         );
         $mform->setType('questiontext_editor', PARAM_RAW);
 
-        // Only a Campaign has levels; a Single Match has nothing to choose here.
-        $maxlevels = (int) ($this->_customdata['maxlevels'] ?? 0);
-        if ($maxlevels > 0) {
+        // The levels come from the activity's range; a form built without one has no level to choose.
+        if (!empty($this->_customdata['levelrange'])) {
             $mform->addElement(
                 'select',
                 'questionlevel',
                 get_string('questionlevel', 'mod_playerpile'),
-                self::level_options($maxlevels, (int) ($this->_customdata['questionlevel'] ?? 0))
+                self::level_options($this->_customdata['levelrange'], (int) ($this->_customdata['questionlevel'] ?? 0))
             );
             $mform->setType('questionlevel', PARAM_INT);
             $mform->setDefault('questionlevel', 0);

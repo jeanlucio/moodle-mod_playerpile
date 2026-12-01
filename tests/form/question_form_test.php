@@ -301,19 +301,20 @@ final class question_form_test extends \advanced_testcase {
     }
 
     /**
-     * Tests that a Campaign's form offers any level and each of its levels, keeping a level past the last one the
-     * question already holds, and that a form with no levels has no level field.
+     * Tests that the form offers any level and each level of the Campaign's range, keeping a level outside it that the
+     * question already holds, and that a form with no range has no level field.
      *
      * @return void
      */
     public function test_offers_the_campaign_levels_and_only_in_a_campaign(): void {
-        $options = question_form::level_options(3);
+        $options = question_form::level_options([1, 3]);
         $this->assertSame([0, 1, 2, 3], array_keys($options));
         $this->assertSame(get_string('questionlevel_any', 'mod_playerpile'), $options[0]);
         $this->assertSame(get_string('questionlevel_n', 'mod_playerpile', 3), $options[3]);
-        $this->assertSame([0, 1, 2, 3, 7], array_keys(question_form::level_options(3, 7)));
+        $this->assertSame([0, 1, 2, 3, 7], array_keys(question_form::level_options([1, 3], 7)));
+        $this->assertSame([0, 2, 4, 5, 6], array_keys(question_form::level_options([4, 6], 2)));
 
-        $form = new question_form(null, ['context' => \context_system::instance(), 'answercount' => 0, 'maxlevels' => 3]);
+        $form = new question_form(null, ['context' => \context_system::instance(), 'answercount' => 0, 'levelrange' => [1, 3]]);
         $prop = (new \ReflectionClass($form))->getProperty('_form');
         $prop->setAccessible(true);
         $mform = $prop->getValue($form);

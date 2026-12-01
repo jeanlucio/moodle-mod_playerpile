@@ -28,7 +28,7 @@ namespace mod_playerpile\local;
  * Summarises students' campaigns from their attempts (SCOPE section 4.8).
  *
  * Everything is loaded in one query per table for the whole list of students and grouped in PHP. Phases won above
- * the activity's current number of levels do not count, as in the grade.
+ * the activity's current level range do not count, as in the grade.
  */
 class report_service {
     /**
@@ -63,11 +63,9 @@ class report_service {
         if (!$userids) {
             return [];
         }
-        $levels = max(1, min(layout_repository::LEVELS, (int)$playerpile->levels));
         $rows = [];
         foreach ($userids as $userid) {
             $rows[(int)$userid] = [
-                'best' => 0,
                 'won' => [],
                 'wins' => 0,
                 'losses' => 0,
@@ -99,11 +97,7 @@ class report_service {
                 $row['losses']++;
             } else if ($attempt->status === 'won') {
                 $row['wins']++;
-                $key = (int)$attempt->attemptlevel * 100 + (int)$attempt->attemptphase;
-                $row['best'] = max($row['best'], $key);
-                if ((int)$attempt->attemptlevel <= $levels) {
-                    $row['won'][$key] = true;
-                }
+                $row['won'][(int)$attempt->attemptlevel * 100 + (int)$attempt->attemptphase] = true;
             }
             unset($row);
         }
@@ -119,8 +113,11 @@ class report_service {
         $out = [];
         foreach ($rows as $userid => $row) {
             $out[$userid] = [
-                'next' => attempt_manager::next_after($playerpile, $row['best']),
-                'phaseswon' => count($row['won']),
+                'next' => level_range::next_unwon($playerpile, array_keys($row['won'])),
+                'phaseswon' => count(array_filter(
+                    array_keys($row['won']),
+                    fn(int $key): bool => level_range::contains($playerpile, intdiv($key, 100))
+                )),
                 'wins' => $row['wins'],
                 'losses' => $row['losses'],
                 'correct' => $row['correct'],
@@ -133,12 +130,12 @@ class report_service {
     }
 
     /**
-     * Phases of the campaign at the activity's current number of levels.
+     * Phases of the campaign at the activity's current level range.
      *
      * @param \stdClass $playerpile Activity instance.
      * @return int
      */
     public static function total_phases(\stdClass $playerpile): int {
-        return max(1, min(layout_repository::LEVELS, (int)$playerpile->levels)) * layout_repository::PHASES;
+        return level_range::total_phases($playerpile);
     }
 }

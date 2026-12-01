@@ -26,7 +26,7 @@
 namespace mod_playerpile\local;
 
 /**
- * Tests for grade_calculator: progress share, accuracy, levels and the date of the work behind the grade.
+ * Tests for grade_calculator: progress share, accuracy, level range and the date of the work behind the grade.
  *
  * @covers \mod_playerpile\local\grade_calculator
  */
@@ -60,7 +60,7 @@ final class grade_calculator_test extends \advanced_testcase {
      * @return void
      */
     public function test_no_grade_before_a_finished_attempt(): void {
-        $playerpile = (object)['levels' => 1, 'grade' => 100, 'considererrors' => 0];
+        $playerpile = (object)['startlevel' => 1, 'endlevel' => 1, 'grade' => 100, 'considererrors' => 0];
         $this->assertNull(grade_calculator::grade($playerpile, []));
         $this->assertNull(grade_calculator::grade($playerpile, [self::attempt(1, 1, 'inprogress', 0)]));
         $this->assertSame(
@@ -75,7 +75,7 @@ final class grade_calculator_test extends \advanced_testcase {
      * @return void
      */
     public function test_share_of_phases_won(): void {
-        $playerpile = (object)['levels' => 1, 'grade' => 80, 'considererrors' => 0];
+        $playerpile = (object)['startlevel' => 1, 'endlevel' => 1, 'grade' => 80, 'considererrors' => 0];
         $attempts = [
             self::attempt(1, 1, 'won', 100),
             self::attempt(1, 2, 'lost', 150),
@@ -94,8 +94,8 @@ final class grade_calculator_test extends \advanced_testcase {
      */
     public function test_considering_errors(): void {
         $attempts = [self::attempt(1, 1, 'won', 100, 3, 4), self::attempt(1, 2, 'lost', 150, 1, 1)];
-        $plain = (object)['levels' => 1, 'grade' => 100, 'considererrors' => 0];
-        $strict = (object)['levels' => 1, 'grade' => 100, 'considererrors' => 1];
+        $plain = (object)['startlevel' => 1, 'endlevel' => 1, 'grade' => 100, 'considererrors' => 0];
+        $strict = (object)['startlevel' => 1, 'endlevel' => 1, 'grade' => 100, 'considererrors' => 1];
 
         $this->assertSame(10.0, grade_calculator::grade($plain, $attempts)['rawgrade']);
         $this->assertSame(8.0, grade_calculator::grade($strict, $attempts)['rawgrade']);
@@ -104,21 +104,25 @@ final class grade_calculator_test extends \advanced_testcase {
     }
 
     /**
-     * Phases won above the current number of levels do not count; raising the levels lowers the share.
+     * Only the phases won inside the level range count, out of the range's phases (CA22).
      *
      * @return void
      */
-    public function test_levels_bound_the_campaign(): void {
-        $attempts = [self::attempt(1, 10, 'won', 100), self::attempt(2, 1, 'won', 200)];
-        $one = grade_calculator::grade((object)['levels' => 1, 'grade' => 100, 'considererrors' => 0], $attempts);
-        $two = grade_calculator::grade((object)['levels' => 2, 'grade' => 100, 'considererrors' => 0], $attempts);
+    public function test_level_range_bounds_the_campaign(): void {
+        $attempts = [self::attempt(1, 10, 'won', 100), self::attempt(2, 1, 'won', 200), self::attempt(3, 1, 'won', 300)];
+        $grade = fn(int $first, int $last): ?array => grade_calculator::grade((object)['startlevel' => $first,
+            'endlevel' => $last, 'grade' => 100, 'considererrors' => 0], $attempts);
 
-        $this->assertSame(['rawgrade' => 10.0, 'datesubmitted' => 100], $one);
-        $this->assertSame(['rawgrade' => 10.0, 'datesubmitted' => 200], $two);
+        $this->assertSame(['rawgrade' => 10.0, 'datesubmitted' => 100], $grade(1, 1));
+        $this->assertSame(['rawgrade' => 10.0, 'datesubmitted' => 300], $grade(2, 3));
+        $this->assertSame(['rawgrade' => 10.0, 'datesubmitted' => 200], $grade(2, 2));
+        // Level 3 is outside 1-2: its win counts neither for the share nor for the date.
+        $this->assertSame(['rawgrade' => 10.0, 'datesubmitted' => 200], $grade(1, 2));
+        $this->assertSame(['rawgrade' => 0.0, 'datesubmitted' => null], $grade(5, 6));
     }
 
     /**
-     * Distinct phases won, counted in the database, within the activity's levels and only for that student.
+     * Distinct phases won, counted in the database, within the activity's level range and only for that student.
      *
      * @return void
      */
@@ -126,7 +130,7 @@ final class grade_calculator_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id, 'levels' => 1,
+        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id, 'endlevel' => 1,
             'secondchance' => 0]);
         $playerpile = $DB->get_record('playerpile', ['id' => $instance->id]);
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');

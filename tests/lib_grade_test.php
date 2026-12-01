@@ -105,7 +105,7 @@ final class lib_grade_test extends \advanced_testcase {
      */
     public function test_finishing_a_phase_records_the_grade(): void {
         global $DB;
-        $playerpile = $this->create(['grade' => 50, 'levels' => 1, 'secondchance' => 0]);
+        $playerpile = $this->create(['grade' => 50, 'endlevel' => 1, 'secondchance' => 0]);
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_playerpile');
 
         $generator->play_phase($playerpile, (int)$this->student->id, false);
@@ -120,18 +120,18 @@ final class lib_grade_test extends \advanced_testcase {
     }
 
     /**
-     * Changing the number of levels or "consider errors" recomputes the grades already recorded.
+     * Changing the level range or "consider errors" recomputes the grades already recorded.
      *
      * @return void
      */
     public function test_changing_a_grade_setting_recomputes(): void {
         global $DB;
-        $playerpile = $this->create(['grade' => 100, 'levels' => 2]);
+        $playerpile = $this->create(['grade' => 100, 'endlevel' => 2]);
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_playerpile');
         $generator->play_phase($playerpile, (int)$this->student->id);
         $this->assertSame(5.0, (float)$this->grade($playerpile)->rawgrade);
 
-        playerpile_update_instance((object)['instance' => $playerpile->id, 'levels' => 1]);
+        playerpile_update_instance((object)['instance' => $playerpile->id, 'endlevel' => 1]);
         $this->assertSame(10.0, (float)$this->grade($playerpile)->rawgrade);
 
         // One question answered wrong in the attempt: considering errors brings the grade to 0.

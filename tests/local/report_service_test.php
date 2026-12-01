@@ -40,7 +40,7 @@ final class report_service_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id, 'levels' => 1,
+        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id, 'endlevel' => 1,
             'secondchance' => 0, 'freeboosters' => 1]);
         $other = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id]);
         $playerpile = $DB->get_record('playerpile', ['id' => $instance->id]);
@@ -89,7 +89,7 @@ final class report_service_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $course = $this->getDataGenerator()->create_course();
-        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id, 'levels' => 2,
+        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id, 'endlevel' => 2,
             'maxattempts' => 3]);
         $playerpile = $DB->get_record('playerpile', ['id' => $instance->id]);
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');

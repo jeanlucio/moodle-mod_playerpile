@@ -166,30 +166,33 @@ const saveSelected = async(modalBody, cmid, modal) => {
 };
 
 /**
- * The options of a level or phase select: any, then each one up to the last.
+ * The options of a level or phase select: any, then each one from the first to the last.
  *
  * @param {string} prefix 'questionlevel' or 'questionphase'.
  * @param {number} last The last level or phase.
+ * @param {number} first The first level or phase.
  * @return {Promise<Array>} Each {value, label}.
  */
-const placementOptions = async(prefix, last) => {
+const placementOptions = async(prefix, last, first = 1) => {
     const component = 'mod_playerpile';
-    const keys = [{key: `${prefix}_any`, component}];
-    for (let value = 1; value <= last; value++) {
-        keys.push({key: `${prefix}_n`, component, param: value});
+    const values = [0];
+    for (let value = first; value <= last; value++) {
+        values.push(value);
     }
-    const labels = await getStrings(keys);
-    return labels.map((label, value) => ({value, label}));
+    const labels = await getStrings(values.map(value => (value === 0 ? {key: `${prefix}_any`, component}
+        : {key: `${prefix}_n`, component, param: value})));
+    return labels.map((label, k) => ({value: values[k], label}));
 };
 
 /**
  * Builds and opens the "Generate with AI" modal.
  *
  * @param {number} cmid Course module id.
- * @param {number} maxlevels The Campaign's number of levels, 0 outside a Campaign.
+ * @param {number} firstlevel The Campaign's first level.
+ * @param {number} lastlevel The Campaign's last level, 0 for none.
  * @return {Promise<void>}
  */
-const openGenerateModal = async(cmid, maxlevels) => {
+const openGenerateModal = async(cmid, firstlevel, lastlevel) => {
     const counts = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((value) => ({value, selected: value === 5}));
     const component = 'mod_playerpile';
     const [qtypelabel, both, multichoice, truefalse] = await getStrings([
@@ -209,12 +212,12 @@ const openGenerateModal = async(cmid, maxlevels) => {
             {value: 'multichoice', label: multichoice, selected: false},
             {value: 'truefalse', label: truefalse, selected: false},
         ],
-        hasplacement: maxlevels > 0,
+        hasplacement: lastlevel > 0,
     };
     if (context.hasplacement) {
         // A level and a phase of the Campaign, 10 phases in every level.
         context.levellabel = await getString('questionlevel', component);
-        context.levels = await placementOptions('questionlevel', maxlevels);
+        context.levels = await placementOptions('questionlevel', lastlevel, firstlevel);
         context.phaselabel = await getString('questionphase', component);
         context.phases = await placementOptions('questionphase', 10);
         context.placementnote = await getString('ai_placement_note', component);
@@ -244,12 +247,13 @@ const openGenerateModal = async(cmid, maxlevels) => {
  * Wires the "Generate with AI" trigger button on managequestions.php.
  *
  * @param {number} cmid Course module id.
- * @param {number} maxlevels The Campaign's number of levels, 0 outside a Campaign.
+ * @param {number} firstlevel The Campaign's first level.
+ * @param {number} lastlevel The Campaign's last level, 0 for none.
  */
-export const init = (cmid, maxlevels = 0) => {
+export const init = (cmid, firstlevel = 1, lastlevel = 0) => {
     document.addEventListener('click', (event) => {
         if (event.target.closest('[data-action="pl-ai-generate"]')) {
-            openGenerateModal(cmid, maxlevels);
+            openGenerateModal(cmid, firstlevel, lastlevel);
         }
     });
 };

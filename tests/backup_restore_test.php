@@ -41,8 +41,8 @@ use mod_playerpile\local\questions_repository;
  */
 final class backup_restore_test extends \advanced_testcase {
     /** @var string[] Settings checked after a restore. */
-    private const SETTINGS = ['name', 'levels', 'questiontrios', 'booktrios', 'freeboosters', 'secondchance', 'hints',
-        'questionhints', 'maxattempts', 'considererrors', 'grade', 'gradepass'];
+    private const SETTINGS = ['name', 'startlevel', 'endlevel', 'questiontrios', 'booktrios', 'freeboosters', 'secondchance',
+        'hints', 'questionhints', 'maxattempts', 'considererrors', 'grade', 'gradepass'];
 
     #[\Override]
     protected function setUp(): void {
@@ -68,8 +68,8 @@ final class backup_restore_test extends \advanced_testcase {
         $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
         $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id, 'name' => 'Pile',
-            'levels' => 3, 'questiontrios' => 1, 'booktrios' => 1, 'freeboosters' => 2, 'secondchance' => 0, 'hints' => 0,
-            'questionhints' => 0, 'maxattempts' => 4, 'considererrors' => 1, 'grade' => 50, 'gradepass' => 20]);
+            'startlevel' => 2, 'endlevel' => 4, 'questiontrios' => 1, 'booktrios' => 1, 'freeboosters' => 2, 'secondchance' => 0,
+            'hints' => 0, 'questionhints' => 0, 'maxattempts' => 4, 'considererrors' => 1, 'grade' => 50, 'gradepass' => 20]);
         $playerpile = $DB->get_record('playerpile', ['id' => $instance->id], '*', MUST_EXIST);
         $context = \context_module::instance($instance->cmid);
         $link = $CFG->wwwroot . '/course/view.php?id=' . $course->id;

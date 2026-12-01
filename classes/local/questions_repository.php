@@ -672,19 +672,20 @@ class questions_repository {
     }
 
     /**
-     * Counts the instance's questions meant for a level past the Campaign's last one, which no phase ever draws.
+     * Counts the instance's questions meant for a level outside the Campaign's range, which no phase ever draws.
      *
      * @param int $playerpileid The instance id.
-     * @param int $maxlevels The Campaign's number of levels.
+     * @param int $first The Campaign's first level.
+     * @param int $last The Campaign's last level.
      * @return int
      */
-    public static function count_beyond_levels(int $playerpileid, int $maxlevels): int {
+    public static function count_outside_levels(int $playerpileid, int $first, int $last): int {
         global $DB;
 
         return $DB->count_records_select(
             'playerpile_questions',
-            'playerpileid = :ppid AND questionlevel > :maxlevels',
-            ['ppid' => $playerpileid, 'maxlevels' => $maxlevels]
+            'playerpileid = :ppid AND questionlevel > 0 AND (questionlevel < :first OR questionlevel > :last)',
+            ['ppid' => $playerpileid, 'first' => $first, 'last' => $last]
         );
     }
 
