@@ -1,0 +1,48 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_playerpile/howtoplay
+
+    Body of the "How to play" dialog: the rules, the special tiles, the helps and the keyboard.
+
+    Context variables required for this template:
+    * none
+
+    Example context (json):
+    {}
+}}
+<div class="pl-howtoplay">
+    <h3 class="h5">{{#str}} howto_goaltitle, mod_playerpile {{/str}}</h3>
+    <ul>
+        <li>{{#str}} howto_goal, mod_playerpile {{/str}}</li>
+        <li>{{#str}} howto_free, mod_playerpile {{/str}}</li>
+        <li>{{#str}} howto_tray, mod_playerpile {{/str}}</li>
+    </ul>
+    <h3 class="h5">{{#str}} howto_specialtitle, mod_playerpile {{/str}}</h3>
+    <ul>
+        <li>{{#str}} howto_question, mod_playerpile {{/str}}</li>
+        <li>{{#str}} howto_book, mod_playerpile {{/str}}</li>
+    </ul>
+    <h3 class="h5">{{#str}} helps, mod_playerpile {{/str}}</h3>
+    <ul>
+        <li>{{#str}} howto_helps, mod_playerpile {{/str}}</li>
+        <li>{{#str}} howto_secondchance, mod_playerpile {{/str}}</li>
+        <li>{{#str}} howto_pay, mod_playerpile {{/str}}</li>
+    </ul>
+    <h3 class="h5">{{#str}} howto_keystitle, mod_playerpile {{/str}}</h3>
+    <p>{{#str}} boardkeys, mod_playerpile {{/str}}</p>
+</div>

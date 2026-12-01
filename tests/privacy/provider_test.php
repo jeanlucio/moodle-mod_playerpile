@@ -74,10 +74,10 @@ final class provider_test extends provider_testcase {
         }
 
         $items = provider::get_metadata(new collection('mod_playerpile'))->get_collection();
-        $this->assertCount(5, $items);
+        $this->assertCount(6, $items);
         foreach ($items as $item) {
             $this->assertTrue(get_string_manager()->string_exists($item->get_summary(), 'mod_playerpile'));
-            foreach ($item->get_privacy_fields() as $string) {
+            foreach ($item->get_privacy_fields() ?? [] as $string) {
                 $this->assertTrue(get_string_manager()->string_exists($string, 'mod_playerpile'), $string);
             }
         }
@@ -119,6 +119,26 @@ final class provider_test extends provider_testcase {
         $ids = $userlist->get_userids();
         sort($ids);
         $this->assertEquals([$s1->id, $s2->id], $ids);
+    }
+
+    /**
+     * The "seen the rules" preference is exported only for a user who has it.
+     *
+     * @return void
+     */
+    public function test_export_user_preferences(): void {
+        $this->resetAfterTest();
+        $seen = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        \mod_playerpile\local\intro_service::first_time((int)$seen->id);
+
+        provider::export_user_preferences((int)$seen->id);
+        $prefs = writer::with_context(\context_system::instance())->get_user_preferences('mod_playerpile');
+        $this->assertTrue(property_exists($prefs, 'mod_playerpile_introseen'));
+
+        writer::reset();
+        provider::export_user_preferences((int)$other->id);
+        $this->assertEmpty((array)writer::with_context(\context_system::instance())->get_user_preferences('mod_playerpile'));
     }
 
     /**

@@ -49,6 +49,7 @@ $PAGE->requires->js_call_amd('mod_playerpile/game_boot', 'init');
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('mod_playerpile/play', [
     'cmid' => $cm->id,
+    'howto' => \mod_playerpile\local\intro_service::first_time((int)$USER->id),
     'pixurl' => (new moodle_url('/mod/playerpile/pix'))->out(false),
     'lobbyurl' => (new moodle_url('/mod/playerpile/view.php', ['id' => $cm->id]))->out(false),
 ]);

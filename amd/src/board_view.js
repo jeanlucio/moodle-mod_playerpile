@@ -21,6 +21,11 @@
  * not in the DOM nor in its label until part of it is uncovered (SCOPE section 4.10, CA19). A partly covered tile shows
  * its figure, darkened, and cannot be taken.
  *
+ * Keyboard (SCOPE section 4.11): the board is one stop in the tab order. The arrows move to the nearest tile in that
+ * direction, free or not, so the student can read the whole board; Page Up and Page Down move through the tiles piled on
+ * the same spot; Home and End go to the first and the last free tile; Enter or Space takes the tile; the digits use
+ * the helps. The board has role="application" so a screen reader in browse mode hands these keys to the game.
+ *
  * @module     mod_playerpile/board_view
  * @copyright  2026 Jean Lúcio
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -79,9 +84,11 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
      * @param {Function} options.onTap Called with the index of a free tile the student pressed.
      * @param {Array<object>} options.helps The help buttons: key, label, icon (Font Awesome name).
      * @param {Function} options.onHelp Called with the key of the help the student pressed.
+     * @param {Function} options.onHowTo Called when the student asks for the "How to play" dialog.
      * @return {object} The view.
      */
-    const create = ({stage, runtime, shape, tiles, figureUrl, figureName, sceneryUrl, phase, strings, onTap, helps, onHelp}) => {
+    const create = ({stage, runtime, shape, tiles, figureUrl, figureName, sceneryUrl, phase, strings, onTap, helps, onHelp,
+            onHowTo}) => {
         const layout = LAYOUTS[shape];
         const {back, middle, front, floating} = stage.layers;
 
@@ -127,13 +134,35 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
             const icon = make(button, 'i', `fa-solid fa-${help.icon}`);
             icon.setAttribute('aria-hidden', 'true');
             make(button, 'span', 'pl-help-label').textContent = help.label;
+            button.setAttribute('aria-keyshortcuts', String(k + 1));
             button.addEventListener('click', () => onHelp(help.key));
             helpButtons[help.key] = button;
         });
         let hinted = [];
 
         const live = make(front, 'div', 'visually-hidden');
+        live.setAttribute('role', 'status');
         live.setAttribute('aria-live', 'polite');
+
+        const howto = make(front, 'button', 'pl-el pl-howto btn');
+        howto.type = 'button';
+        howto.setAttribute('aria-label', strings.howto);
+        howto.title = strings.howto;
+        make(howto, 'i', 'fa-solid fa-circle-question').setAttribute('aria-hidden', 'true');
+        stage.place(howto, {x: stage.width - 120, y: 12, w: 44, h: 44});
+        howto.addEventListener('click', () => onHowTo());
+
+        // The board is one stop in the tab order (a roving tabindex over its tiles).
+        const board = make(middle, 'div', 'pl-board');
+        board.setAttribute('role', 'application');
+        board.setAttribute('aria-label', strings.board);
+        const instructions = make(front, 'p', 'visually-hidden');
+        instructions.id = `pl-board-keys-${Date.now()}`;
+        instructions.textContent = strings.keys;
+        board.setAttribute('aria-describedby', instructions.id);
+        // The focus ring is drawn above every layer: a tile's own outline would hide under the tiles piled on it.
+        const ring = make(floating, 'div', 'pl-el pl-focusring');
+        ring.hidden = true;
 
         // Tile size: the largest that fits the board box, counting the layers' lift.
         let maxx = 0;
@@ -167,14 +196,160 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
             };
         };
 
+        let current = null;
+        let lastRules = null;
+
         const buttons = tiles.map((tile, i) => {
-            const button = make(middle, 'button', 'pl-el pl-tile');
+            const button = make(board, 'button', 'pl-el pl-tile');
             button.type = 'button';
+            button.tabIndex = -1;
             button.dataset.tile = String(i);
             button.style.zIndex = String(tile[2] * 1000 + tile[1] * 20 + tile[0]);
             stage.place(button, boxOf(i));
-            button.addEventListener('click', () => onTap(i));
+            button.addEventListener('click', () => {
+                if (lastRules && !lastRules.isFree(i)) {
+                    // Pressing a tile that cannot be taken says why, instead of doing nothing.
+                    announce(lastRules.isVisible(i) ? strings.notfree : strings.covered);
+                    return;
+                }
+                onTap(i);
+            });
+            button.addEventListener('focus', () => {
+                setCurrent(i);
+                ring.hidden = false;
+                stage.place(ring, boxOf(i));
+            });
+            button.addEventListener('blur', () => {
+                ring.hidden = true;
+            });
             return button;
+        });
+
+        /**
+         * Writes a message to the live region. The same text twice in a row is still read: the region is emptied first.
+         *
+         * @param {string} text The message.
+         */
+        function announce(text) {
+            live.textContent = '';
+            window.setTimeout(() => {
+                live.textContent = text;
+            }, 50);
+        }
+
+        /**
+         * Makes a tile the board's stop in the tab order.
+         *
+         * @param {number} i Tile index.
+         */
+        function setCurrent(i) {
+            if (current !== null && buttons[current]) {
+                buttons[current].tabIndex = -1;
+            }
+            current = i;
+            buttons[i].tabIndex = 0;
+        }
+
+        const alive = () => buttons.map((b, i) => i).filter(i => !buttons[i].hidden);
+        const centre = i => {
+            const box = boxOf(i);
+            return {x: box.x + box.w / 2, y: box.y + box.h / 2};
+        };
+        const freeTiles = () => alive().filter(i => lastRules && lastRules.isFree(i))
+            .sort((a, b) => tiles[a][1] - tiles[b][1] || tiles[a][0] - tiles[b][0]);
+
+        /**
+         * The nearest tile from another in a direction, preferring the same row or column; on a tie, the top one.
+         *
+         * @param {number} from Tile index.
+         * @param {number} dx -1, 0 or 1.
+         * @param {number} dy -1, 0 or 1.
+         * @return {number|null}
+         */
+        const step = (from, dx, dy) => {
+            const a = centre(from);
+            let best = null;
+            let bestScore = Infinity;
+            alive().forEach(i => {
+                const c = centre(i);
+                const along = (c.x - a.x) * dx + (c.y - a.y) * dy;
+                if (i === from || along < size * 0.4) {
+                    return;
+                }
+                const across = dx !== 0 ? Math.abs(c.y - a.y) : Math.abs(c.x - a.x);
+                const score = along + 2 * across - tiles[i][2] * 0.01;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = i;
+                }
+            });
+            return best;
+        };
+
+        /**
+         * The tile piled right above or below another (overlapping it, one layer up or down).
+         *
+         * @param {number} from Tile index.
+         * @param {number} direction 1 for up, -1 for down.
+         * @return {number|null}
+         */
+        const pile = (from, direction) => {
+            const a = boxOf(from);
+            const z = tiles[from][2];
+            const over = alive().filter(i => {
+                const b = boxOf(i);
+                return i !== from && Math.abs(b.x - a.x) < a.w && Math.abs(b.y - a.y) < a.h
+                    && (tiles[i][2] - z) * direction > 0;
+            });
+            if (!over.length) {
+                return null;
+            }
+            return over.reduce((best, i) => (Math.abs(tiles[i][2] - z) < Math.abs(tiles[best][2] - z) ? i : best));
+        };
+
+        /**
+         * The tile nearest to a spot, free ones first, for when the focused tile leaves the board.
+         *
+         * @param {number} from Tile index.
+         * @return {number|null}
+         */
+        const nearest = from => {
+            const a = centre(from);
+            const candidates = alive().filter(i => i !== from);
+            if (!candidates.length) {
+                return null;
+            }
+            const distance = i => Math.hypot(centre(i).x - a.x, centre(i).y - a.y)
+                + (lastRules && lastRules.isFree(i) ? 0 : 10000);
+            return candidates.reduce((best, i) => (distance(i) < distance(best) ? i : best));
+        };
+
+        const moveTo = i => {
+            if (i !== null && i !== undefined) {
+                setCurrent(i);
+                buttons[i].focus();
+            }
+        };
+
+        board.addEventListener('keydown', event => {
+            const from = current === null ? alive()[0] : current;
+            const arrows = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+            let handled = true;
+            if (arrows[event.key]) {
+                moveTo(step(from, ...arrows[event.key]));
+            } else if (event.key === 'PageUp' || event.key === 'PageDown') {
+                moveTo(pile(from, event.key === 'PageUp' ? 1 : -1));
+            } else if (event.key === 'Home' || event.key === 'End') {
+                const free = freeTiles();
+                moveTo(event.key === 'Home' ? free[0] : free[free.length - 1]);
+            } else if (/^[1-9]$/.test(event.key) && helps[Number(event.key) - 1]) {
+                onHelp(helps[Number(event.key) - 1].key);
+            } else {
+                handled = false;
+            }
+            if (handled) {
+                event.preventDefault();
+            }
         });
 
         /**
@@ -207,6 +382,8 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
              * @param {object} rules The PileRules of the phase.
              */
             render(rules) {
+                lastRules = rules;
+                const focused = buttons.indexOf(document.activeElement);
                 buttons.forEach((button, i) => {
                     if (rules.removed[i]) {
                         button.hidden = true;
@@ -241,8 +418,24 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
                     }
                     slot.setAttribute('aria-label', label);
                 });
-                live.textContent = strings.live(rules.tray.length, rules.capacity);
+                if (current === null || buttons[current].hidden) {
+                    const next = current === null ? [...freeTiles(), ...alive()][0] : nearest(current);
+                    if (next !== null && next !== undefined) {
+                        setCurrent(next);
+                        // The focused tile left the board (an undo, a second chance): the focus follows to its neighbour.
+                        if (focused >= 0) {
+                            buttons[next].focus();
+                        }
+                    }
+                }
             },
+
+            /**
+             * Reads a message to screen reader users.
+             *
+             * @param {string} text The message.
+             */
+            announce,
 
             /**
              * Shows the state of the help buttons and the free helps left.
@@ -273,6 +466,10 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
              */
             hint(indexes) {
                 hinted = indexes;
+                // A keyboard user who asked for the hint lands on the first tile of it.
+                if (indexes.length && document.activeElement && stage.root.contains(document.activeElement)) {
+                    moveTo(indexes[0]);
+                }
             },
 
             /**
@@ -294,7 +491,16 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
                 showFigure(ghost, figure);
                 const state = {x: from.x, y: from.y};
                 stage.place(ghost, {x: from.x, y: from.y, w: from.w, h: from.h});
+                // The taken tile leaves the board: a keyboard user's focus moves to the nearest tile first.
+                const hadFocus = document.activeElement === buttons[i];
+                const next = nearest(i);
                 buttons[i].hidden = true;
+                if (next !== null) {
+                    setCurrent(next);
+                    if (hadFocus) {
+                        buttons[next].focus();
+                    }
+                }
                 runtime.tweens.add({
                     targets: state,
                     x: target.x,
@@ -315,10 +521,8 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
              * @param {object} rules The PileRules of the phase.
              */
             focusFirstFree(rules) {
-                const free = rules.freeTiles();
-                if (free.length) {
-                    buttons[free[0]].focus();
-                }
+                lastRules = rules;
+                moveTo(freeTiles()[0]);
             },
         };
     };

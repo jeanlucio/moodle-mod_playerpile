@@ -134,7 +134,8 @@
     border-radius: 0.5rem;
 }
 
-.path-mod-playerpile .pl-sound {
+.path-mod-playerpile .pl-sound,
+.path-mod-playerpile .pl-howto {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -202,8 +203,23 @@
 }
 
 .path-mod-playerpile .pl-tile:focus-visible {
-    outline: 3px solid var(--bs-warning, #ffc107);
-    outline-offset: 2px;
+    outline: none;
+}
+
+/* The tiles' own z-index (layer by layer) stays inside their layer, so the focus ring and the flying tile stay above. */
+.path-mod-playerpile .pl-stage-layer-middle {
+    isolation: isolate;
+}
+
+/*
+ * The keyboard focus is drawn as a ring above every layer (a tile's own outline would hide under the tiles piled on
+ * it), in white and blue so it never looks like the yellow highlight of the hint.
+ */
+.path-mod-playerpile .pl-focusring {
+    pointer-events: none;
+    border: 4px solid var(--bs-white, #fff);
+    border-radius: 14%;
+    box-shadow: 0 0 0 4px var(--bs-primary, #0f6cbf), inset 0 0 0 3px var(--bs-primary, #0f6cbf);
 }
 
 .path-mod-playerpile .pl-ghost {

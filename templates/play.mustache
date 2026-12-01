@@ -21,16 +21,18 @@
 
     Context variables required for this template:
     * cmid - Course module id.
+    * howto - Whether the "How to play" dialog opens on its own (the user's first game on the site).
     * pixurl - Base URL of the plugin's pix folder.
     * lobbyurl - URL of the activity page.
 
     Example context (json):
     {
         "cmid": 12,
+        "howto": true,
         "pixurl": "https://example.com/mod/playerpile/pix",
         "lobbyurl": "https://example.com/mod/playerpile/view.php?id=12"
     }
 }}
-<div class="pl-game" data-region="playerpile-game" data-cmid="{{cmid}}" data-pixurl="{{pixurl}}" data-lobbyurl="{{lobbyurl}}">
+<div class="pl-game" data-region="playerpile-game" data-cmid="{{cmid}}" data-howto="{{#howto}}1{{/howto}}{{^howto}}0{{/howto}}" data-pixurl="{{pixurl}}" data-lobbyurl="{{lobbyurl}}">
     <p class="pl-loading">{{#str}} loading, mod_playerpile {{/str}}</p>
 </div>

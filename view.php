@@ -54,6 +54,8 @@ $progress = \mod_playerpile\local\report_service::progress($instance, (int)$USER
 $next = $progress['next'];
 $ended = $next !== null && $progress['attemptsleft'] === 0;
 
+$PAGE->requires->js_call_amd('mod_playerpile/howtoplay', 'init');
+
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('mod_playerpile/lobby', [
     'complete' => $next === null,

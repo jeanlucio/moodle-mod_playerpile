@@ -32,14 +32,17 @@ use core_privacy\local\request\helper;
 use core_privacy\local\request\transform;
 use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
+use mod_playerpile\local\intro_service;
 
 /**
- * Declares, exports and deletes the students' attempts and the questions drawn in them; anonymises who added a question.
+ * Declares, exports and deletes the students' attempts and the questions drawn in them; anonymises who added a question;
+ * exports the "seen the rules" preference.
  */
 class provider implements
     \core_privacy\local\metadata\provider,
     \core_privacy\local\request\core_userlist_provider,
-    \core_privacy\local\request\plugin\provider {
+    \core_privacy\local\request\plugin\provider,
+    \core_privacy\local\request\user_preference_provider {
     /** @var string[] Columns of playerpile_attempts declared, each with a privacy:metadata:attempts:<column> string. */
     public const ATTEMPT_FIELDS = ['playerpileid', 'userid', 'attemptlevel', 'attemptphase', 'seed', 'engineversion',
         'questiontrios', 'booktrios', 'freeboosters', 'secondchance', 'hints', 'status', 'eventlog', 'eventoffset',
@@ -81,7 +84,20 @@ class provider implements
             'questiontext' => 'privacy:metadata:questions:questiontext',
             'timecreated' => 'privacy:metadata:questions:timecreated',
         ], 'privacy:metadata:questions');
+        $collection->add_user_preference(intro_service::PREFERENCE, 'privacy:metadata:preference:introseen');
         return $collection;
+    }
+
+    #[\Override]
+    public static function export_user_preferences(int $userid): void {
+        if (intro_service::has_seen($userid)) {
+            writer::export_user_preference(
+                'mod_playerpile',
+                intro_service::PREFERENCE,
+                transform::yesno(true),
+                get_string('privacy:metadata:preference:introseen', 'mod_playerpile')
+            );
+        }
     }
 
     #[\Override]

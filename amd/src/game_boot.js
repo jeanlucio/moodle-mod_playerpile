@@ -43,8 +43,9 @@ define([
     'mod_playerpile/engine/pile_rules',
     'mod_playerpile/board_view',
     'mod_playerpile/question_modal',
+    'mod_playerpile/howtoplay',
 ], (Ajax, Notification, Str, Toast, Modal, ModalSaveCancel, ModalEvents, Templates, Stage, RuntimeModule, Sound,
-    PileRulesModule, BoardView, QuestionModal) => {
+    PileRulesModule, BoardView, QuestionModal, HowToPlay) => {
     'use strict';
 
     // Common figures in the order a level adds them (the first six are the most distinct); 100 and 101 are specials.
@@ -63,7 +64,9 @@ define([
         {key: 'shuffle', icon: 'shuffle'},
     ];
 
-    const STRING_KEYS = ['answerforsecondchance', 'backtolobby', 'blockedtile', 'campaigncomplete', 'coveredtile',
+    const STRING_KEYS = ['announceextraslot', 'announcehint', 'announcesecondchance', 'announceshuffle', 'announcetake',
+        'announcetrio', 'announceundo', 'board', 'boardkeys', 'howto', 'notfree', 'traycontents', 'trayempty',
+        'answerforsecondchance', 'backtolobby', 'blockedtile', 'campaigncomplete', 'coveredtile',
         'endphase', 'error', 'freehelpgained', 'freehelps', 'help_extraslot', 'help_hint', 'help_shuffle', 'help_undo',
         'helpblocked', 'helpblockednow', 'helpquestiontitle', 'helps', 'levelphase', 'nextphase', 'noattemptsleft',
         'nohint', 'phaselost', 'phaselostbody', 'phasewon', 'phasewonbody', 'questiontitle', 'answerright', 'answerwrong',
@@ -461,18 +464,46 @@ define([
          */
         const useHelp = async(key, via) => {
             const event = {t: 'boost', i: -1, b: key, via};
+            const undone = state.undo[state.undo.length - 1];
             apply(event, true);
             state.events.push(event);
+            let message = '';
             if (key === 'shuffle') {
                 // The new arrangement comes from the server's replay, which draws it with the attempt's seed.
                 const result = await checkpoint(true);
                 if (result) {
                     rules.figures = result.figures;
                 }
+                message = strings.announceshuffle;
             } else if (key === 'hint') {
-                view.hint(hintTiles(rules));
+                const tiles = hintTiles(rules);
+                view.hint(tiles);
+                message = strings.announcehint.replace('{$a}', nameOf(rules.figures[tiles[0]]));
+            } else if (key === 'undo') {
+                message = strings.announceundo.replace('{$a}', nameOf(rules.figures[undone]));
+            } else if (key === 'extraslot') {
+                message = strings.announceextraslot;
+            } else if (key === 'secondchance') {
+                message = strings.announcesecondchance;
             }
             redraw();
+            view.announce(`${message} ${trayText()}`);
+        };
+
+        /**
+         * What the tray holds, for screen reader users: how many slots are used and each figure with its count.
+         *
+         * @return {string}
+         */
+        const trayText = () => {
+            if (!rules.tray.length) {
+                return strings.trayempty;
+            }
+            const counts = new Map();
+            rules.trayDisplay().forEach(t => counts.set(rules.figures[t], (counts.get(rules.figures[t]) || 0) + 1));
+            const list = [...counts].map(([figure, count]) => `${nameOf(figure)} (${count})`).join(', ');
+            const used = strings.traystate.replace('{$a->used}', rules.tray.length).replace('{$a->total}', rules.capacity);
+            return strings.traycontents.replace('{$a->state}', used).replace('{$a->list}', list);
         };
 
         const finish = async() => {
@@ -577,6 +608,9 @@ define([
                     sound.playEffect('match');
                 }
                 redraw();
+                const taken = strings.announcetake.replace('{$a}', nameOf(figure));
+                const cleared = trio === null ? '' : ` ${strings.announcetrio.replace('{$a}', nameOf(trio))}`;
+                view.announce(`${taken}${cleared} ${trayText()}`);
                 await afterMove(trio);
                 state.busy = false;
             });
@@ -625,13 +659,21 @@ define([
                 helps: strings.helps,
                 freehelps: strings.freehelps,
                 helpblocked: strings.helpblocked,
-                live: (used, total) => strings.traystate.replace('{$a->used}', used).replace('{$a->total}', total),
+                board: strings.board,
+                keys: strings.boardkeys,
+                notfree: strings.notfree,
+                howto: strings.howto,
             },
             onTap,
             helps: HELPS.map(help => ({...help, label: strings[`help_${help.key}`]})),
             onHelp,
+            onHowTo: () => HowToPlay.show(),
         });
         redraw();
+        // The first time a user opens a PlayerPile game anywhere on the site, the rules come up before the first move.
+        if (container.dataset.howto === '1') {
+            await HowToPlay.show();
+        }
 
         window.setInterval(checkpoint, SAVE_EVERY_MS);
         document.addEventListener('visibilitychange', () => {

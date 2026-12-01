@@ -67,6 +67,11 @@
             <a class="btn btn-primary btn-lg" href="{{playurl}}">{{#str}} play, mod_playerpile {{/str}}</a>
         {{/canplay}}
     {{/complete}}
+    <p class="mt-3">
+        <button type="button" class="btn btn-secondary" data-action="pl-howto">
+            <i class="fa-solid fa-circle-question" aria-hidden="true"></i> {{#str}} howto, mod_playerpile {{/str}}
+        </button>
+    </p>
     {{#shelf.0}}
         <section class="pl-shelf" aria-labelledby="pl-shelf-title">
             <h3 id="pl-shelf-title" class="h5">{{#str}} shelf, mod_playerpile {{/str}}</h3>
