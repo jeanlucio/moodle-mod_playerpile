@@ -46,4 +46,18 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/playerpile:play',
     ],
+    'mod_playerpile_generate_questions' => [
+        'classname' => 'mod_playerpile\external\generate_questions',
+        'description' => 'Generates an AI question preview batch, without saving it.',
+        'type' => 'read',
+        'ajax' => true,
+        'capabilities' => 'mod/playerpile:managequestions',
+    ],
+    'mod_playerpile_save_generated_questions' => [
+        'classname' => 'mod_playerpile\external\save_generated_questions',
+        'description' => 'Saves the AI-generated questions a teacher confirmed, pending approval.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/playerpile:managequestions',
+    ],
 ];

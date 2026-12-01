@@ -44,6 +44,7 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
             'grade',
             'gradepass',
             'completionphases',
+            'questioncategory',
             'timecreated',
             'timemodified',
         ]);
@@ -72,15 +73,67 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
             'timecreated',
             'timemodified',
         ]);
+        // The activity's own question bank, always backed up (it is content, not user data). Named bankquestion and
+        // bankanswer, like mod_playerpuzzle, to keep them apart from an attempt's drawn questions below.
+        $bankquestions = new backup_nested_element('bankquestions');
+        $bankquestion = new backup_nested_element('bankquestion', ['id'], [
+            'qtype',
+            'questiontext',
+            'questiontextformat',
+            'generalfeedback',
+            'hint',
+            'source',
+            'sourceid',
+            'approved',
+            'phase',
+            'questionlevel',
+            'timecreated',
+            'timemodified',
+            'addedby',
+        ]);
+        $bankanswers = new backup_nested_element('bankanswers');
+        $bankanswer = new backup_nested_element('bankanswer', ['id'], [
+            'answertext',
+            'answerformat',
+            'iscorrect',
+            'sortorder',
+        ]);
+        // Every column of playerpile_attempt_questions except id and attemptid.
+        $drawns = new backup_nested_element('drawnquestions');
+        $drawn = new backup_nested_element('drawnquestion', ['id'], [
+            'questionid',
+            'purpose',
+            'booster',
+            'eventoffset',
+            'answerid',
+            'correct',
+            'timeanswered',
+            'timecreated',
+            'timemodified',
+        ]);
+
+        // The bank comes before the attempts, so its mappings exist when a drawn question is restored.
+        $playerpile->add_child($bankquestions);
+        $bankquestions->add_child($bankquestion);
+        $bankquestion->add_child($bankanswers);
+        $bankanswers->add_child($bankanswer);
         $playerpile->add_child($attempts);
         $attempts->add_child($attempt);
+        $attempt->add_child($drawns);
+        $drawns->add_child($drawn);
 
         $playerpile->set_source_table('playerpile', ['id' => backup::VAR_ACTIVITYID]);
+        $bankquestion->set_source_table('playerpile_questions', ['playerpileid' => backup::VAR_ACTIVITYID], 'id ASC');
+        $bankanswer->set_source_table('playerpile_question_answers', ['questionid' => backup::VAR_PARENTID], 'id ASC');
         if ($this->get_setting_value('userinfo')) {
             $attempt->set_source_table('playerpile_attempts', ['playerpileid' => backup::VAR_PARENTID], 'id ASC');
+            $drawn->set_source_table('playerpile_attempt_questions', ['attemptid' => backup::VAR_PARENTID], 'id ASC');
         }
         $attempt->annotate_ids('user', 'userid');
+        $bankquestion->annotate_ids('user', 'addedby');
         $playerpile->annotate_files('mod_playerpile', 'intro', null);
+        $bankquestion->annotate_files('mod_playerpile', 'questiontext', 'id');
+        $bankanswer->annotate_files('mod_playerpile', 'answertext', 'id');
 
         return $this->prepare_activity_structure($playerpile);
     }

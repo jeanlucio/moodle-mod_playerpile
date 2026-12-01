@@ -55,24 +55,50 @@ final class provider_test extends provider_testcase {
     }
 
     /**
-     * The declared columns are exactly the table's columns, so a new column cannot go undeclared.
+     * The declared columns of the students' tables are exactly their columns, so a new column cannot go undeclared.
      *
      * @return void
      */
-    public function test_declared_fields_match_the_table(): void {
+    public function test_declared_fields_match_the_tables(): void {
         global $DB;
-        $columns = array_keys($DB->get_columns('playerpile_attempts'));
-        $columns = array_values(array_diff($columns, ['id']));
-        sort($columns);
-        $declared = provider::ATTEMPT_FIELDS;
-        sort($declared);
-        $this->assertSame($columns, $declared);
+        $tables = ['playerpile_attempts' => provider::ATTEMPT_FIELDS, 'playerpile_attempt_questions' => provider::DRAWN_FIELDS];
+        foreach ($tables as $table => $declared) {
+            $columns = array_values(array_diff(array_keys($DB->get_columns($table)), ['id']));
+            sort($columns);
+            sort($declared);
+            $this->assertSame($columns, $declared, $table);
+        }
 
         $items = provider::get_metadata(new collection('mod_playerpile'))->get_collection();
-        $this->assertCount(1, $items);
-        foreach ($items[0]->get_privacy_fields() as $string) {
-            $this->assertTrue(get_string_manager()->string_exists($string, 'mod_playerpile'), $string);
+        $this->assertCount(3, $items);
+        foreach ($items as $item) {
+            $this->assertTrue(get_string_manager()->string_exists($item->get_summary(), 'mod_playerpile'));
+            foreach ($item->get_privacy_fields() as $string) {
+                $this->assertTrue(get_string_manager()->string_exists($string, 'mod_playerpile'), $string);
+            }
         }
+    }
+
+    /**
+     * Deleting a teacher's data keeps the questions they added but no longer attributes them.
+     *
+     * @return void
+     */
+    public function test_question_author_is_anonymised(): void {
+        global $DB;
+        [$cm, $context] = $this->setup_attempts();
+        $teacher = $this->getDataGenerator()->create_user();
+        $DB->insert_record('playerpile_questions', (object)[
+            'playerpileid' => $cm->instance, 'qtype' => 'truefalse', 'questiontext' => 'Q', 'questiontextformat' => 2,
+            'source' => 'manual', 'approved' => 1, 'phase' => 0, 'questionlevel' => 0, 'timecreated' => time(),
+            'timemodified' => time(), 'addedby' => $teacher->id,
+        ]);
+        $contexts = array_map('intval', provider::get_contexts_for_userid($teacher->id)->get_contextids());
+        $this->assertContains((int)$context->id, $contexts);
+
+        provider::delete_data_for_user(new approved_contextlist($teacher, 'mod_playerpile', [$context->id]));
+
+        $this->assertSame(1, $DB->count_records('playerpile_questions', ['playerpileid' => $cm->instance, 'addedby' => 0]));
     }
 
     /**

@@ -1,0 +1,369 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_playerpile/managequestions
+
+    Question bank management listing for a PlayerPile activity.
+
+    Example context (json):
+    {
+        "cmid": 2,
+        "sesskey": "abc123",
+        "addurl": "https://example.com/mod/playerpile/managequestions.php?id=2&action=add",
+        "addquestionlabel": "Add question",
+        "aiavailable": true,
+        "generatewithailabel": "Generate with AI",
+        "importheader": "Import from the question bank",
+        "importtogglelabel": "Import from the question bank",
+        "importhtml": "<form><label for=\"id_categoryid\">Category</label><select id=\"id_categoryid\"><option>Cat (2 questions)</option></select></form>",
+        "hasquestions": true,
+        "hasrows": true,
+        "noquestionslabel": "No questions have been added yet.",
+        "nomatchlabel": "No questions match these filters.",
+        "filteraction": "https://example.com/mod/playerpile/managequestions.php",
+        "filterlabel": "Filter and sort the questions",
+        "filterbutton": "Apply",
+        "haslevels": true,
+        "levelfilterlabel": "Level",
+        "levelfilteroptions": [
+            {"value": "", "label": "All levels", "selected": true},
+            {"value": "none", "label": "No level set", "selected": false},
+            {"value": "1", "label": "Level 1", "selected": false}
+        ],
+        "beyondlevelstext": "",
+        "phasefilterlabel": "Phase",
+        "phasefilteroptions": [
+            {"value": "", "label": "All phases", "selected": true},
+            {"value": "none", "label": "No phase set", "selected": false},
+            {"value": "1", "label": "Phase 1", "selected": false}
+        ],
+        "statusfilterlabel": "Status",
+        "statusfilteroptions": [
+            {"value": "", "label": "All", "selected": true},
+            {"value": "approved", "label": "Approved", "selected": false}
+        ],
+        "sortbylabel": "Sort by",
+        "sortoptions": [
+            {"value": "id", "label": "Most recent", "selected": true},
+            {"value": "phase", "label": "Phase", "selected": false}
+        ],
+        "sortdirlabel": "Order",
+        "sortdiroptions": [
+            {"value": "ASC", "label": "Ascending", "selected": false},
+            {"value": "DESC", "label": "Descending", "selected": true}
+        ],
+        "showingcount": "Showing 1 of 1",
+        "filtersactive": true,
+        "clearfiltersurl": "https://example.com/mod/playerpile/managequestions.php?id=2",
+        "clearfilterslabel": "Clear filters",
+        "questioncolumnlabel": "Question",
+        "phasecolumnlabel": "Phase",
+        "statuscolumnlabel": "Status",
+        "drawcountcolumnlabel": "Times drawn",
+        "actionscolumnlabel": "Actions",
+        "sort_phase_url": "https://example.com/mod/playerpile/managequestions.php?id=2&sort=phase&dir=ASC",
+        "sort_phase_icon": "fa-sort",
+        "sort_phase_aria": "none",
+        "sort_status_url": "https://example.com/mod/playerpile/managequestions.php?id=2&sort=status&dir=ASC",
+        "sort_status_icon": "fa-sort",
+        "sort_status_aria": "none",
+        "sort_drawn_url": "https://example.com/mod/playerpile/managequestions.php?id=2&sort=drawn&dir=ASC",
+        "sort_drawn_icon": "fa-sort",
+        "sort_drawn_aria": "none",
+        "selectalllabel": "Select all questions",
+        "selectquestionlabel": "Select question",
+        "bulkhidden": [{"name": "id", "value": "2"}],
+        "bulkhint": "Select questions to approve them, set their phase or delete them.",
+        "bulkselectedone": "1 selected",
+        "bulkselectedmany": "{$a} selected",
+        "bulkclearbutton": "Clear selection",
+        "bulkapprovebutton": "Approve",
+        "bulkapprovebuttontitle": "Approve selected questions",
+        "bulkapproveconfirm": "Are you sure you want to approve the selected questions?",
+        "bulkphaseselectlabel": "Phase to set on the selected questions",
+        "bulkphaseoptions": [
+            {"value": 0, "label": "Any phase"},
+            {"value": 1, "label": "Phase 1"}
+        ],
+        "bulkphasebutton": "Set phase",
+        "bulklevelselectlabel": "Level to set on the selected questions",
+        "bulkleveloptions": [
+            {"value": 0, "label": "Any level"},
+            {"value": 1, "label": "Level 1"}
+        ],
+        "bulklevelbutton": "Set level",
+        "bulkdeletebutton": "Delete",
+        "bulkdeleteconfirm": "Are you sure you want to delete the selected questions?",
+        "deletequestionbutton": "Delete",
+        "deletequestiontitle": "Delete question",
+        "deletequestionconfirm": "Are you sure you want to delete this question?",
+        "editquestionbutton": "Edit",
+        "questions": [
+            {
+                "id": 5,
+                "questiontext": "What is 2 + 2?",
+                "answerspreview": "✓ 4 · 3 · 5",
+                "metaline": "Multiple choice · Manual",
+                "phaselabel": "Phase 3",
+                "hasphase": true,
+                "statuslabel": "Pending approval",
+                "statusbadgeclass": "bg-warning text-dark",
+                "canapprove": true,
+                "approveurl": "https://example.com/mod/playerpile/managequestions.php?id=2&action=approve&qid=5",
+                "approvelabel": "Approve",
+                "editurl": "https://example.com/mod/playerpile/managequestions.php?id=2&action=edit&qid=5",
+                "drawcount": 3
+            }
+        ],
+        "pagingbar": "<nav aria-label=\"pagination\">…</nav>",
+        "backurl": "https://example.com/mod/playerpile/view.php?id=2",
+        "backlabel": "Back"
+    }
+}}
+<div class="pl-actionbar">
+    <a href="{{addurl}}" class="btn btn-primary">{{addquestionlabel}}</a>
+    {{#aiavailable}}
+    <button type="button" class="btn btn-outline-primary" data-action="pl-ai-generate" data-cmid="{{cmid}}">
+        {{generatewithailabel}}
+    </button>
+    {{/aiavailable}}
+    <button type="button"
+            id="pl-import-toggle"
+            class="btn btn-outline-secondary"
+            aria-expanded="true"
+            aria-controls="pl-import-panel"
+            hidden>
+        {{importtogglelabel}}
+    </button>
+</div>
+
+<div id="pl-import-panel" class="pl-import-panel">
+    <h3 class="h5">{{importheader}}</h3>
+    {{{importhtml}}}
+</div>
+
+{{^hasquestions}}
+<div class="alert alert-info" role="alert">{{noquestionslabel}}</div>
+{{/hasquestions}}
+
+{{#beyondlevelstext}}
+<div class="alert alert-warning" role="alert">{{beyondlevelstext}}</div>
+{{/beyondlevelstext}}
+
+{{#hasquestions}}
+<form id="pl-filter-form" class="pl-filters" method="get" action="{{{filteraction}}}" aria-label="{{filterlabel}}">
+    <input type="hidden" name="id" value="{{cmid}}">
+    {{#haslevels}}
+    <div class="pl-filter-group">
+        <label for="pl-filter-level">{{levelfilterlabel}}</label>
+        <select id="pl-filter-level" name="level" class="form-select form-select-sm custom-select custom-select-sm">
+            {{#levelfilteroptions}}
+            <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+            {{/levelfilteroptions}}
+        </select>
+    </div>
+    {{/haslevels}}
+    <div class="pl-filter-group">
+        <label for="pl-filter-phase">{{phasefilterlabel}}</label>
+        <select id="pl-filter-phase" name="phase" class="form-select form-select-sm custom-select custom-select-sm">
+            {{#phasefilteroptions}}
+            <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+            {{/phasefilteroptions}}
+        </select>
+    </div>
+    <div class="pl-filter-group">
+        <label for="pl-filter-status">{{statusfilterlabel}}</label>
+        <select id="pl-filter-status" name="status" class="form-select form-select-sm custom-select custom-select-sm">
+            {{#statusfilteroptions}}
+            <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+            {{/statusfilteroptions}}
+        </select>
+    </div>
+    <div class="pl-filter-group">
+        <label for="pl-filter-sort">{{sortbylabel}}</label>
+        <span class="pl-ig">
+            <select id="pl-filter-sort" name="sort" class="form-select form-select-sm custom-select custom-select-sm">
+                {{#sortoptions}}
+                <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                {{/sortoptions}}
+            </select>
+            <select id="pl-filter-dir" name="dir" class="form-select form-select-sm custom-select custom-select-sm" aria-label="{{sortdirlabel}}">
+                {{#sortdiroptions}}
+                <option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>
+                {{/sortdiroptions}}
+            </select>
+        </span>
+    </div>
+    <button type="submit" id="pl-filter-apply" class="btn btn-outline-secondary btn-sm">{{filterbutton}}</button>
+    {{#filtersactive}}
+    <a href="{{{clearfiltersurl}}}" class="pl-filter-clear">{{clearfilterslabel}}</a>
+    {{/filtersactive}}
+    <span class="pl-filter-count" role="status">{{showingcount}}</span>
+</form>
+
+<form id="playerpile-bulk-form" method="post" action="{{{config.wwwroot}}}/mod/playerpile/managequestions.php">
+    {{#bulkhidden}}
+    <input type="hidden" name="{{name}}" value="{{value}}">
+    {{/bulkhidden}}
+    <input type="hidden" id="playerpile-bulk-action" name="bulkaction" value="">
+    <input type="hidden" name="sesskey" value="{{sesskey}}">
+
+    <div class="pl-bulkbar" id="pl-bulkbar"
+         data-one="{{bulkselectedone}}"
+         data-many="{{bulkselectedmany}}">
+        <span class="pl-bulkbar-hint" id="pl-bulk-hint">{{bulkhint}}</span>
+        <div class="pl-bulkbar-actions" id="pl-bulk-actions">
+            <strong class="pl-bulk-count" id="pl-bulk-count" role="status"></strong>
+            <button type="button"
+                    id="playerpile-bulk-approve-btn"
+                    class="btn btn-outline-success btn-sm"
+                    data-labelbase="{{bulkapprovebutton}}"
+                    data-title="{{bulkapprovebuttontitle}}"
+                    data-confirm="{{bulkapproveconfirm}}"
+                    disabled>
+                {{bulkapprovebutton}}
+            </button>
+            {{#haslevels}}
+            <span class="pl-ig">
+                <label for="playerpile-bulk-level" class="visually-hidden">{{bulklevelselectlabel}}</label>
+                <select id="playerpile-bulk-level" name="bulklevel" class="form-select form-select-sm custom-select custom-select-sm">
+                    {{#bulkleveloptions}}
+                    <option value="{{value}}">{{label}}</option>
+                    {{/bulkleveloptions}}
+                </select>
+                <button type="button" id="playerpile-bulk-level-btn" class="btn btn-outline-secondary btn-sm">
+                    {{bulklevelbutton}}
+                </button>
+            </span>
+            {{/haslevels}}
+            <span class="pl-ig">
+                <label for="playerpile-bulk-phase" class="visually-hidden">{{bulkphaseselectlabel}}</label>
+                <select id="playerpile-bulk-phase" name="bulkphase" class="form-select form-select-sm custom-select custom-select-sm">
+                    {{#bulkphaseoptions}}
+                    <option value="{{value}}">{{label}}</option>
+                    {{/bulkphaseoptions}}
+                </select>
+                <button type="button" id="playerpile-bulk-phase-btn" class="btn btn-outline-secondary btn-sm">
+                    {{bulkphasebutton}}
+                </button>
+            </span>
+            <button type="button"
+                    id="playerpile-bulk-delete-btn"
+                    class="btn btn-outline-danger btn-sm"
+                    data-labelbase="{{bulkdeletebutton}}"
+                    data-title="{{deletequestiontitle}}"
+                    data-confirm="{{bulkdeleteconfirm}}"
+                    disabled>
+                {{bulkdeletebutton}}
+            </button>
+            <button type="button" id="pl-bulk-clear" class="btn btn-link btn-sm">{{bulkclearbutton}}</button>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="generaltable pl-questions">
+            <thead>
+                <tr>
+                    <th scope="col">
+                        <input type="checkbox"
+                               id="playerpile-select-all"
+                               class="form-check-input"
+                               aria-label="{{selectalllabel}}">
+                    </th>
+                    <th scope="col">{{questioncolumnlabel}}</th>
+                    <th scope="col" aria-sort="{{sort_phase_aria}}">
+                        <a href="{{{sort_phase_url}}}" class="text-reset text-decoration-none">
+                            {{phasecolumnlabel}}
+                            <i class="fa {{sort_phase_icon}}" aria-hidden="true"></i>
+                        </a>
+                    </th>
+                    <th scope="col" aria-sort="{{sort_status_aria}}">
+                        <a href="{{{sort_status_url}}}" class="text-reset text-decoration-none">
+                            {{statuscolumnlabel}}
+                            <i class="fa {{sort_status_icon}}" aria-hidden="true"></i>
+                        </a>
+                    </th>
+                    <th scope="col" aria-sort="{{sort_drawn_aria}}">
+                        <a href="{{{sort_drawn_url}}}" class="text-reset text-decoration-none">
+                            {{drawcountcolumnlabel}}
+                            <i class="fa {{sort_drawn_icon}}" aria-hidden="true"></i>
+                        </a>
+                    </th>
+                    <th scope="col">{{actionscolumnlabel}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{^hasrows}}
+                <tr>
+                    <td colspan="6" class="text-center">
+                        {{nomatchlabel}}
+                        <a href="{{{clearfiltersurl}}}">{{clearfilterslabel}}</a>
+                    </td>
+                </tr>
+                {{/hasrows}}
+                {{#questions}}
+                <tr>
+                    <td>
+                        <input type="checkbox"
+                               name="bulk_ids[]"
+                               value="{{id}}"
+                               class="form-check-input playerpile-bulk-check"
+                               aria-label="{{selectquestionlabel}} {{questiontext}}"
+                               {{#canapprove}}data-approvable="1"{{/canapprove}}>
+                    </td>
+                    <td class="pl-question-cell">
+                        <div class="pl-question-text">{{questiontext}}</div>
+                        <div class="pl-question-answers">{{answerspreview}}</div>
+                        <div class="pl-question-meta">{{metaline}}</div>
+                    </td>
+                    <td class="text-nowrap">
+                        {{#hasphase}}<span class="pl-phase-pill">{{phaselabel}}</span>{{/hasphase}}
+                        {{^hasphase}}<span class="pl-phase-any">{{phaselabel}}</span>{{/hasphase}}
+                    </td>
+                    <td class="text-nowrap">
+                        <span class="badge {{statusbadgeclass}}">{{statuslabel}}</span>
+                    </td>
+                    <td>{{drawcount}}</td>
+                    <td>
+                        <div class="pl-row-actions">
+                            <a href="{{{editurl}}}" class="btn btn-outline-secondary btn-sm">
+                                {{editquestionbutton}}
+                            </a>
+                            {{#canapprove}}
+                            <a href="{{{approveurl}}}" class="btn btn-outline-success btn-sm">
+                                {{approvelabel}}
+                            </a>
+                            {{/canapprove}}
+                            <button type="button"
+                                    class="btn btn-outline-danger btn-sm playerpile-single-delete-btn"
+                                    data-questionid="{{id}}"
+                                    data-title="{{deletequestiontitle}}"
+                                    data-confirm="{{deletequestionconfirm}}">
+                                {{deletequestionbutton}}
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {{/questions}}
+            </tbody>
+        </table>
+    </div>
+    {{{pagingbar}}}
+</form>
+{{/hasquestions}}
+
+<a href="{{backurl}}" class="btn btn-secondary mt-3">{{backlabel}}</a>

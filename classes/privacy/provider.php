@@ -34,7 +34,7 @@ use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 
 /**
- * Declares, exports and deletes the students' attempts.
+ * Declares, exports and deletes the students' attempts and the questions drawn in them; anonymises who added a question.
  */
 class provider implements
     \core_privacy\local\metadata\provider,
@@ -45,6 +45,10 @@ class provider implements
         'questiontrios', 'booktrios', 'freeboosters', 'secondchance', 'hints', 'status', 'eventlog', 'eventoffset',
         'boostersused', 'questionscorrect', 'questionstotal', 'timestarted', 'timefinished', 'timecreated', 'timemodified'];
 
+    /** @var string[] Columns of playerpile_attempt_questions declared, each with a privacy:metadata:drawn:<column> string. */
+    public const DRAWN_FIELDS = ['attemptid', 'questionid', 'purpose', 'booster', 'eventoffset', 'answerid', 'correct',
+        'timeanswered', 'timecreated', 'timemodified'];
+
     #[\Override]
     public static function get_metadata(collection $collection): collection {
         $fields = [];
@@ -52,6 +56,17 @@ class provider implements
             $fields[$field] = "privacy:metadata:attempts:{$field}";
         }
         $collection->add_database_table('playerpile_attempts', $fields, 'privacy:metadata:attempts');
+        $fields = [];
+        foreach (self::DRAWN_FIELDS as $field) {
+            $fields[$field] = "privacy:metadata:drawn:{$field}";
+        }
+        $collection->add_database_table('playerpile_attempt_questions', $fields, 'privacy:metadata:drawn');
+        // Of a question, only who added it identifies a person; the rest is the activity's content.
+        $collection->add_database_table('playerpile_questions', [
+            'addedby' => 'privacy:metadata:questions:addedby',
+            'questiontext' => 'privacy:metadata:questions:questiontext',
+            'timecreated' => 'privacy:metadata:questions:timecreated',
+        ], 'privacy:metadata:questions');
         return $collection;
     }
 
@@ -63,12 +78,14 @@ class provider implements
                   JOIN {modules} m ON m.id = cm.module AND m.name = :modname
                   JOIN {playerpile_attempts} a ON a.playerpileid = cm.instance
                  WHERE a.userid = :userid";
+        $params = ['contextlevel' => CONTEXT_MODULE, 'modname' => 'playerpile', 'userid' => $userid];
         $contextlist = new contextlist();
-        $contextlist->add_from_sql($sql, [
-            'contextlevel' => CONTEXT_MODULE,
-            'modname' => 'playerpile',
-            'userid' => $userid,
-        ]);
+        $contextlist->add_from_sql($sql, $params);
+        $contextlist->add_from_sql(str_replace(
+            ['{playerpile_attempts} a ON a.playerpileid', 'a.userid'],
+            ['{playerpile_questions} q ON q.playerpileid', 'q.addedby'],
+            $sql
+        ), $params);
         return $contextlist;
     }
 
@@ -83,24 +100,47 @@ class provider implements
                   JOIN {modules} m ON m.id = cm.module AND m.name = :modname
                   JOIN {playerpile_attempts} a ON a.playerpileid = cm.instance
                  WHERE cm.id = :cmid";
-        $userlist->add_from_sql('userid', $sql, ['modname' => 'playerpile', 'cmid' => $context->instanceid]);
+        $params = ['modname' => 'playerpile', 'cmid' => $context->instanceid];
+        $userlist->add_from_sql('userid', $sql, $params);
+        $userlist->add_from_sql('addedby', str_replace(
+            ['a.userid', '{playerpile_attempts} a ON a.playerpileid'],
+            ['q.addedby', '{playerpile_questions} q ON q.playerpileid'],
+            $sql
+        ), $params);
     }
 
     #[\Override]
     public static function export_user_data(approved_contextlist $contextlist): void {
         global $DB;
-        $userid = $contextlist->get_user()->id;
+        $user = $contextlist->get_user();
         foreach ($contextlist->get_contexts() as $context) {
             $instanceid = self::instance_id($context);
             if ($instanceid === null) {
                 continue;
             }
-            $attempts = $DB->get_records('playerpile_attempts', ['playerpileid' => $instanceid, 'userid' => $userid], 'id');
-            if (!$attempts) {
+            $attempts = $DB->get_records('playerpile_attempts', ['playerpileid' => $instanceid, 'userid' => $user->id], 'id');
+            $authored = $DB->get_records(
+                'playerpile_questions',
+                ['playerpileid' => $instanceid, 'addedby' => $user->id],
+                'id',
+                'id, questiontext, timecreated'
+            );
+            if (!$attempts && !$authored) {
                 continue;
             }
-            $data = helper::get_context_data($context, $contextlist->get_user());
-            helper::export_context_files($context, $contextlist->get_user());
+            $drawn = [];
+            if ($attempts) {
+                [$insql, $params] = $DB->get_in_or_equal(array_keys($attempts));
+                foreach ($DB->get_records_select('playerpile_attempt_questions', "attemptid {$insql}", $params, 'id') as $d) {
+                    $drawn[$d->attemptid][] = [
+                        'purpose' => $d->purpose,
+                        'booster' => $d->booster,
+                        'correct' => $d->correct === null ? '-' : transform::yesno($d->correct),
+                    ];
+                }
+            }
+            $data = helper::get_context_data($context, $user);
+            helper::export_context_files($context, $user);
             $data->attempts = array_values(array_map(fn(\stdClass $a): array => [
                 'level' => (int)$a->attemptlevel,
                 'phase' => (int)$a->attemptphase,
@@ -109,9 +149,14 @@ class provider implements
                 'questionscorrect' => (int)$a->questionscorrect,
                 'questionstotal' => (int)$a->questionstotal,
                 'eventlog' => $a->eventlog,
+                'questions' => $drawn[$a->id] ?? [],
                 'timestarted' => transform::datetime($a->timestarted),
                 'timefinished' => $a->timefinished ? transform::datetime($a->timefinished) : '-',
             ], $attempts));
+            $data->questionsadded = array_values(array_map(fn(\stdClass $q): array => [
+                'questiontext' => format_string($q->questiontext, true, ['context' => $context]),
+                'timecreated' => transform::datetime($q->timecreated),
+            ], $authored));
             writer::with_context($context)->export_data([], $data);
         }
     }
@@ -121,7 +166,8 @@ class provider implements
         global $DB;
         $instanceid = self::instance_id($context);
         if ($instanceid !== null) {
-            $DB->delete_records('playerpile_attempts', ['playerpileid' => $instanceid]);
+            self::delete_attempts('playerpileid = :ppid', ['ppid' => $instanceid]);
+            $DB->set_field('playerpile_questions', 'addedby', 0, ['playerpileid' => $instanceid]);
         }
     }
 
@@ -132,7 +178,8 @@ class provider implements
         foreach ($contextlist->get_contexts() as $context) {
             $instanceid = self::instance_id($context);
             if ($instanceid !== null) {
-                $DB->delete_records('playerpile_attempts', ['playerpileid' => $instanceid, 'userid' => $userid]);
+                self::delete_attempts('playerpileid = :ppid AND userid = :userid', ['ppid' => $instanceid, 'userid' => $userid]);
+                $DB->set_field('playerpile_questions', 'addedby', 0, ['playerpileid' => $instanceid, 'addedby' => $userid]);
             }
         }
     }
@@ -147,7 +194,25 @@ class provider implements
         }
         [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
         $params['playerpileid'] = $instanceid;
-        $DB->delete_records_select('playerpile_attempts', "playerpileid = :playerpileid AND userid {$insql}", $params);
+        self::delete_attempts("playerpileid = :playerpileid AND userid {$insql}", $params);
+        $DB->set_field_select('playerpile_questions', 'addedby', 0, "playerpileid = :playerpileid AND addedby {$insql}", $params);
+    }
+
+    /**
+     * Deletes attempts and the questions drawn in them.
+     *
+     * @param string $where Condition on playerpile_attempts.
+     * @param array $params Its parameters.
+     * @return void
+     */
+    private static function delete_attempts(string $where, array $params): void {
+        global $DB;
+        $DB->delete_records_select(
+            'playerpile_attempt_questions',
+            "attemptid IN (SELECT id FROM {playerpile_attempts} WHERE {$where})",
+            $params
+        );
+        $DB->delete_records_select('playerpile_attempts', $where, $params);
     }
 
     /**

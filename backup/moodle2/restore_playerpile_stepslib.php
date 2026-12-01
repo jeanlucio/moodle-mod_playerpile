@@ -28,9 +28,20 @@
 class restore_playerpile_activity_structure_step extends restore_activity_structure_step {
     #[\Override]
     protected function define_structure(): array {
-        $paths = [new restore_path_element('playerpile', '/activity/playerpile')];
+        $paths = [
+            new restore_path_element('playerpile', '/activity/playerpile'),
+            new restore_path_element('playerpile_bankquestion', '/activity/playerpile/bankquestions/bankquestion'),
+            new restore_path_element(
+                'playerpile_bankanswer',
+                '/activity/playerpile/bankquestions/bankquestion/bankanswers/bankanswer'
+            ),
+        ];
         if ($this->get_setting_value('userinfo')) {
             $paths[] = new restore_path_element('playerpile_attempt', '/activity/playerpile/attempts/attempt');
+            $paths[] = new restore_path_element(
+                'playerpile_drawnquestion',
+                '/activity/playerpile/attempts/attempt/drawnquestions/drawnquestion'
+            );
         }
 
         // The generic '/activity' path added here registers the old-to-new context mapping.
@@ -52,6 +63,8 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
         $oldid = $data->id;
 
         $data->course = $this->get_courseid();
+        // Core's question bank restore maps the category when it was part of the backup; otherwise none is linked.
+        $data->questioncategory = (int)$this->get_mappingid('question_category', $data->questioncategory ?? 0, 0);
         $data->timecreated = $this->apply_date_offset($data->timecreated);
         $data->timemodified = $this->apply_date_offset($data->timemodified);
 
@@ -70,6 +83,7 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
         global $DB;
 
         $data = (object)$data;
+        $oldid = $data->id;
         $data->playerpileid = $this->get_new_parentid('playerpile');
         $data->userid = $this->get_mappingid('user', $data->userid);
         if (!$data->userid) {
@@ -79,11 +93,103 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
         $data->timefinished = $data->timefinished ? $this->apply_date_offset($data->timefinished) : 0;
         $data->timecreated = $this->apply_date_offset($data->timecreated);
         $data->timemodified = $this->apply_date_offset($data->timemodified);
-        $DB->insert_record('playerpile_attempts', $data);
+        $newitemid = $DB->insert_record('playerpile_attempts', $data);
+        $this->set_mapping('playerpile_attempt', $oldid, $newitemid);
+    }
+
+    /**
+     * Restores a question of the activity's own bank.
+     *
+     * @param array|object $data XML data for this element.
+     * @return void
+     */
+    protected function process_playerpile_bankquestion(array|object $data): void {
+        global $DB;
+
+        $data = (object)$data;
+        $oldid = $data->id;
+        $data->playerpileid = $this->get_new_parentid('playerpile');
+        $data->timecreated = $this->apply_date_offset($data->timecreated);
+        $data->timemodified = $this->apply_date_offset($data->timemodified);
+        // Who added it is content metadata, kept as 0 when that user is not part of the restore.
+        $data->addedby = (int)$this->get_mappingid('user', $data->addedby, 0);
+        $data->sourceid = $this->resolve_bank_entry($data->sourceid ?? null, (int)$data->playerpileid);
+        $newitemid = $DB->insert_record('playerpile_questions', $data);
+        // The fourth argument records the old context, which add_related_files() needs to find the question's files.
+        $this->set_mapping('playerpile_bankquestion', $oldid, $newitemid, true);
+    }
+
+    /**
+     * The question bank entry an imported question points at, in the restored activity.
+     *
+     * Core's question restore maps the entries it creates or finds (a restore into another course). A duplicate in the
+     * same course maps none, but the old entry is still right when it sits in the category the activity is bound to.
+     * Anything else belongs to another course or site, and the question is detached from the bank.
+     *
+     * @param int|string|null $oldentryid Entry id stored in the backup.
+     * @param int $playerpileid The restored activity.
+     * @return int|null
+     */
+    private function resolve_bank_entry(int|string|null $oldentryid, int $playerpileid): ?int {
+        global $DB;
+
+        if (empty($oldentryid)) {
+            return null;
+        }
+        $mapped = $this->get_mappingid('question_bank_entry', $oldentryid);
+        if ($mapped) {
+            return (int)$mapped;
+        }
+        $category = (int)$DB->get_field('playerpile', 'questioncategory', ['id' => $playerpileid]);
+        $inplace = $category > 0 && $DB->record_exists(
+            'question_bank_entries',
+            ['id' => $oldentryid, 'questioncategoryid' => $category]
+        );
+        return $inplace ? (int)$oldentryid : null;
+    }
+
+    /**
+     * Restores an answer of a restored bank question.
+     *
+     * @param array|object $data XML data for this element.
+     * @return void
+     */
+    protected function process_playerpile_bankanswer(array|object $data): void {
+        global $DB;
+
+        $data = (object)$data;
+        $oldid = $data->id;
+        $data->questionid = $this->get_new_parentid('playerpile_bankquestion');
+        $newitemid = $DB->insert_record('playerpile_question_answers', $data);
+        $this->set_mapping('playerpile_bankanswer', $oldid, $newitemid, true);
+    }
+
+    /**
+     * Restores a question drawn in a restored attempt, pointing at the restored question and answer.
+     *
+     * @param array|object $data XML data for this element.
+     * @return void
+     */
+    protected function process_playerpile_drawnquestion(array|object $data): void {
+        global $DB;
+
+        $data = (object)$data;
+        $data->attemptid = $this->get_new_parentid('playerpile_attempt');
+        $data->questionid = $this->get_mappingid('playerpile_bankquestion', $data->questionid);
+        if (!$data->attemptid || !$data->questionid) {
+            return;
+        }
+        $data->answerid = $data->answerid ? $this->get_mappingid('playerpile_bankanswer', $data->answerid) ?: null : null;
+        $data->timeanswered = $data->timeanswered ? $this->apply_date_offset($data->timeanswered) : 0;
+        $data->timecreated = $this->apply_date_offset($data->timecreated);
+        $data->timemodified = $this->apply_date_offset($data->timemodified);
+        $DB->insert_record('playerpile_attempt_questions', $data);
     }
 
     #[\Override]
     protected function after_execute(): void {
         $this->add_related_files('mod_playerpile', 'intro', null);
+        $this->add_related_files('mod_playerpile', 'questiontext', 'playerpile_bankquestion');
+        $this->add_related_files('mod_playerpile', 'answertext', 'playerpile_bankanswer');
     }
 }

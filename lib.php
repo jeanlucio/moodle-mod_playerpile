@@ -103,7 +103,18 @@ function playerpile_delete_instance(int $id): bool {
         return false;
     }
 
+    $DB->delete_records_select(
+        'playerpile_attempt_questions',
+        'attemptid IN (SELECT id FROM {playerpile_attempts} WHERE playerpileid = :ppid)',
+        ['ppid' => $id]
+    );
     $DB->delete_records('playerpile_attempts', ['playerpileid' => $id]);
+    $DB->delete_records_select(
+        'playerpile_question_answers',
+        'questionid IN (SELECT id FROM {playerpile_questions} WHERE playerpileid = :ppid)',
+        ['ppid' => $id]
+    );
+    $DB->delete_records('playerpile_questions', ['playerpileid' => $id]);
     $DB->delete_records('playerpile', ['id' => $id]);
 
     return true;
@@ -143,6 +154,12 @@ function playerpile_reset_userdata(stdClass $data): array {
         return [];
     }
     $DB->delete_records_select(
+        'playerpile_attempt_questions',
+        'attemptid IN (SELECT a.id FROM {playerpile_attempts} a JOIN {playerpile} p ON p.id = a.playerpileid
+                        WHERE p.course = :courseid)',
+        ['courseid' => $data->courseid]
+    );
+    $DB->delete_records_select(
         'playerpile_attempts',
         'playerpileid IN (SELECT id FROM {playerpile} WHERE course = :courseid)',
         ['courseid' => $data->courseid]
@@ -175,4 +192,82 @@ function playerpile_get_coursemodule_info(stdClass $coursemodule): cached_cm_inf
     }
 
     return $info;
+}
+
+/**
+ * Adds the question bank link to the activity administration navigation.
+ *
+ * @param settings_navigation $settings The settings navigation object.
+ * @param navigation_node $node The node to add the link to.
+ * @return void
+ */
+function playerpile_extend_settings_navigation(settings_navigation $settings, navigation_node $node): void {
+    $cm = $settings->get_page()->cm;
+    if (has_capability('mod/playerpile:managequestions', $cm->context)) {
+        $node->add(
+            get_string('managequestions', 'mod_playerpile'),
+            new moodle_url('/mod/playerpile/managequestions.php', ['id' => $cm->id])
+        );
+    }
+}
+
+/**
+ * Serves a file embedded in a question's or an answer's text (manual entries and bank imports).
+ *
+ * @param stdClass $course Course object.
+ * @param stdClass $cm Course module object.
+ * @param context $context Module context.
+ * @param string $filearea File area: questiontext or answertext.
+ * @param array $args Extra arguments; $args[0] is the item id (question id or answer id).
+ * @param bool $forcedownload Whether to force download.
+ * @param array $options Additional options.
+ * @return bool False if the file was not found or is not servable.
+ */
+function playerpile_pluginfile(
+    stdClass $course,
+    stdClass $cm,
+    context $context,
+    string $filearea,
+    array $args,
+    bool $forcedownload,
+    array $options = []
+): bool {
+    global $DB;
+
+    if ($context->contextlevel !== CONTEXT_MODULE) {
+        return false;
+    }
+    require_login($course, true, $cm);
+    if (!has_capability('mod/playerpile:view', $context)) {
+        return false;
+    }
+    if ($filearea !== 'questiontext' && $filearea !== 'answertext') {
+        return false;
+    }
+
+    $itemid = (int)array_shift($args);
+    // The item must belong to this activity: a raw item id from the URL is never trusted on its own.
+    if ($filearea === 'questiontext') {
+        $owns = $DB->record_exists('playerpile_questions', ['id' => $itemid, 'playerpileid' => $cm->instance]);
+    } else {
+        $owns = $DB->record_exists_sql(
+            "SELECT 1
+               FROM {playerpile_question_answers} a
+               JOIN {playerpile_questions} q ON q.id = a.questionid
+              WHERE a.id = :itemid AND q.playerpileid = :ppid",
+            ['itemid' => $itemid, 'ppid' => $cm->instance]
+        );
+    }
+    if (!$owns) {
+        return false;
+    }
+
+    $filename = array_pop($args);
+    $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
+    $file = get_file_storage()->get_file($context->id, 'mod_playerpile', $filearea, $itemid, $filepath, $filename);
+    if (!$file || $file->is_directory()) {
+        return false;
+    }
+    send_stored_file($file, null, 0, $forcedownload, $options);
+    return true;
 }
