@@ -30,5 +30,39 @@
         <KEY NAME="fk_course" TYPE="foreign" FIELDS="course" REFTABLE="course" REFFIELDS="id"/>
       </KEYS>
     </TABLE>
+    <TABLE NAME="playerpile_attempts" COMMENT="One attempt of one campaign phase by one student">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="playerpileid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Activity instance"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Student"/>
+        <FIELD NAME="attemptlevel" TYPE="int" LENGTH="2" NOTNULL="true" SEQUENCE="false" COMMENT="Campaign level (1 to 10); not named level, a reserved word for MSSQL"/>
+        <FIELD NAME="attemptphase" TYPE="int" LENGTH="2" NOTNULL="true" SEQUENCE="false" COMMENT="Phase of the level (1 to 10)"/>
+        <FIELD NAME="seed" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Seed of the deal, drawn by the server"/>
+        <FIELD NAME="engineversion" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="engine_version::VERSION the attempt was dealt under"/>
+        <FIELD NAME="questiontrios" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Question trios actually dealt (after the third cap and question availability)"/>
+        <FIELD NAME="booktrios" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Book trios actually dealt"/>
+        <FIELD NAME="freeboosters" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Free helps of the activity when the attempt started"/>
+        <FIELD NAME="secondchance" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Second chance setting when the attempt started"/>
+        <FIELD NAME="hints" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Hint setting when the attempt started"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="16" NOTNULL="true" DEFAULT="inprogress" SEQUENCE="false" COMMENT="inprogress, won, lost or abandoned"/>
+        <FIELD NAME="eventlog" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON event log, replayed by the server at every checkpoint"/>
+        <FIELD NAME="eventoffset" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Events stored and replayed so far"/>
+        <FIELD NAME="boostersused" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Helps used, from the replay"/>
+        <FIELD NAME="questionscorrect" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Questions answered right"/>
+        <FIELD NAME="questionstotal" TYPE="int" LENGTH="4" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Questions answered"/>
+        <FIELD NAME="timestarted" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timefinished" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 while in progress"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="playerpileid" TYPE="foreign" FIELDS="playerpileid" REFTABLE="playerpile" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userphase" UNIQUE="false" FIELDS="playerpileid, userid, attemptlevel, attemptphase"/>
+      </INDEXES>
+    </TABLE>
   </TABLES>
 </XMLDB>

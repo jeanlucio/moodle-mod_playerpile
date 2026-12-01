@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_playerpile';
-$plugin->version   = 2026113000;        // The current plugin version (Date: YYYYMMDDXX).
+$plugin->version   = 2026120100;        // The current plugin version (Date: YYYYMMDDXX).
 $plugin->requires  = 2024100700;        // Requires Moodle 4.5+.
 $plugin->supported = [405, 503];
 $plugin->maturity  = MATURITY_ALPHA;

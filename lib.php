@@ -103,9 +103,55 @@ function playerpile_delete_instance(int $id): bool {
         return false;
     }
 
+    $DB->delete_records('playerpile_attempts', ['playerpileid' => $id]);
     $DB->delete_records('playerpile', ['id' => $id]);
 
     return true;
+}
+
+/**
+ * Adds the PlayerPile section to the course reset form.
+ *
+ * @param MoodleQuickForm $mform The reset form.
+ * @return void
+ */
+function playerpile_reset_course_form_definition(MoodleQuickForm $mform): void {
+    $mform->addElement('header', 'playerpileheader', get_string('modulenameplural', 'playerpile'));
+    $mform->addElement('advcheckbox', 'reset_playerpile_attempts', get_string('resetattempts', 'playerpile'));
+}
+
+/**
+ * Default values of the PlayerPile section of the course reset form.
+ *
+ * @param stdClass $course The course.
+ * @return array
+ */
+function playerpile_reset_course_form_defaults(stdClass $course): array {
+    return ['reset_playerpile_attempts' => 1];
+}
+
+/**
+ * Deletes the students' attempts of every PlayerPile in a course when the reset asks for it.
+ *
+ * @param stdClass $data Data submitted by the reset form.
+ * @return array Status rows for the reset report.
+ */
+function playerpile_reset_userdata(stdClass $data): array {
+    global $DB;
+
+    if (empty($data->reset_playerpile_attempts)) {
+        return [];
+    }
+    $DB->delete_records_select(
+        'playerpile_attempts',
+        'playerpileid IN (SELECT id FROM {playerpile} WHERE course = :courseid)',
+        ['courseid' => $data->courseid]
+    );
+    return [[
+        'component' => get_string('modulenameplural', 'playerpile'),
+        'item' => get_string('resetattempts', 'playerpile'),
+        'error' => false,
+    ]];
 }
 
 /**

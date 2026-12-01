@@ -29,6 +29,9 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
     #[\Override]
     protected function define_structure(): array {
         $paths = [new restore_path_element('playerpile', '/activity/playerpile')];
+        if ($this->get_setting_value('userinfo')) {
+            $paths[] = new restore_path_element('playerpile_attempt', '/activity/playerpile/attempts/attempt');
+        }
 
         // The generic '/activity' path added here registers the old-to-new context mapping.
         // Returning $paths directly makes duplicating the activity fail with
@@ -55,6 +58,28 @@ class restore_playerpile_activity_structure_step extends restore_activity_struct
         $newitemid = $DB->insert_record('playerpile', $data);
         $this->apply_activity_instance($newitemid);
         $this->set_mapping('playerpile', $oldid, $newitemid);
+    }
+
+    /**
+     * Restores one attempt, attached to the new instance and the mapped student.
+     *
+     * @param array|object $data XML data for this element.
+     * @return void
+     */
+    protected function process_playerpile_attempt(array|object $data): void {
+        global $DB;
+
+        $data = (object)$data;
+        $data->playerpileid = $this->get_new_parentid('playerpile');
+        $data->userid = $this->get_mappingid('user', $data->userid);
+        if (!$data->userid) {
+            return;
+        }
+        $data->timestarted = $this->apply_date_offset($data->timestarted);
+        $data->timefinished = $data->timefinished ? $this->apply_date_offset($data->timefinished) : 0;
+        $data->timecreated = $this->apply_date_offset($data->timecreated);
+        $data->timemodified = $this->apply_date_offset($data->timemodified);
+        $DB->insert_record('playerpile_attempts', $data);
     }
 
     #[\Override]

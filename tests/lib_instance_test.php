@@ -32,6 +32,7 @@ namespace mod_playerpile;
  * @covers ::playerpile_update_instance
  * @covers ::playerpile_delete_instance
  * @covers ::playerpile_get_coursemodule_info
+ * @covers ::playerpile_reset_userdata
  */
 final class lib_instance_test extends \advanced_testcase {
     #[\Override]
@@ -108,5 +109,54 @@ final class lib_instance_test extends \advanced_testcase {
      */
     public function test_delete_instance_unknown_id(): void {
         $this->assertFalse(playerpile_delete_instance(999999));
+    }
+
+    /**
+     * Deleting the activity deletes its attempts and leaves other activities' attempts alone.
+     *
+     * @return void
+     */
+    public function test_delete_instance_removes_attempts(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $a = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id]);
+        $b = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id]);
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        foreach ([$a, $b] as $instance) {
+            \mod_playerpile\local\attempt_manager::start($DB->get_record('playerpile', ['id' => $instance->id]), (int)$student->id);
+        }
+
+        course_delete_module($a->cmid);
+
+        $this->assertSame(0, $DB->count_records('playerpile_attempts', ['playerpileid' => $a->id]));
+        $this->assertSame(1, $DB->count_records('playerpile_attempts', ['playerpileid' => $b->id]));
+    }
+
+    /**
+     * Resetting a course through core deletes its attempts only when the box is ticked, and never another course's.
+     *
+     * @return void
+     */
+    public function test_course_reset_deletes_attempts(): void {
+        global $CFG, $DB;
+        require_once($CFG->dirroot . '/course/lib.php');
+        $this->resetAfterTest();
+        $course = $this->getDataGenerator()->create_course();
+        $other = $this->getDataGenerator()->create_course();
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $this->getDataGenerator()->enrol_user($student->id, $other->id, 'student');
+        foreach ([$course, $other] as $c) {
+            $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $c->id]);
+            \mod_playerpile\local\attempt_manager::start($DB->get_record('playerpile', ['id' => $instance->id]), (int)$student->id);
+        }
+
+        reset_course_userdata((object)['id' => $course->id, 'courseid' => $course->id, 'reset_playerpile_attempts' => 0]);
+        $this->assertSame(2, $DB->count_records('playerpile_attempts'));
+
+        reset_course_userdata((object)['id' => $course->id, 'courseid' => $course->id, 'reset_playerpile_attempts' => 1]);
+        $this->assertSame(1, $DB->count_records('playerpile_attempts'));
+        $remaining = $DB->get_record('playerpile_attempts', []);
+        $this->assertSame((int)$other->id, (int)$DB->get_field('playerpile', 'course', ['id' => $remaining->playerpileid]));
     }
 }

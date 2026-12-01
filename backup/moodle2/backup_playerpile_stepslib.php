@@ -48,7 +48,38 @@ class backup_playerpile_activity_structure_step extends backup_activity_structur
             'timemodified',
         ]);
 
+        // Every column of playerpile_attempts except id and playerpileid, which come from the tree.
+        $attempts = new backup_nested_element('attempts');
+        $attempt = new backup_nested_element('attempt', ['id'], [
+            'userid',
+            'attemptlevel',
+            'attemptphase',
+            'seed',
+            'engineversion',
+            'questiontrios',
+            'booktrios',
+            'freeboosters',
+            'secondchance',
+            'hints',
+            'status',
+            'eventlog',
+            'eventoffset',
+            'boostersused',
+            'questionscorrect',
+            'questionstotal',
+            'timestarted',
+            'timefinished',
+            'timecreated',
+            'timemodified',
+        ]);
+        $playerpile->add_child($attempts);
+        $attempts->add_child($attempt);
+
         $playerpile->set_source_table('playerpile', ['id' => backup::VAR_ACTIVITYID]);
+        if ($this->get_setting_value('userinfo')) {
+            $attempt->set_source_table('playerpile_attempts', ['playerpileid' => backup::VAR_PARENTID], 'id ASC');
+        }
+        $attempt->annotate_ids('user', 'userid');
         $playerpile->annotate_files('mod_playerpile', 'intro', null);
 
         return $this->prepare_activity_structure($playerpile);
