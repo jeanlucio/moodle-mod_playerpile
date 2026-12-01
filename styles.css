@@ -243,6 +243,11 @@
     min-width: 9rem;
 }
 
+/* The preview of an AI card keeps its paragraphs, which arrive as plain text split by blank lines. */
+.path-mod-playerpile .pl-ai-card-text {
+    white-space: pre-line;
+}
+
 .path-mod-playerpile .pl-campaignbar {
     max-width: 24rem;
     margin-inline: auto;

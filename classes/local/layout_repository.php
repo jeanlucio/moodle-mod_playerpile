@@ -29,7 +29,7 @@ namespace mod_playerpile\local;
  *
  * The file is produced and validated by tools/layouts/ (build.js, validate.js). Each phase holds its tiles [x, y, z]
  * in canonical order, the number of common figure types, the deal generator parameters and the measured win rate.
- * A teacher's campaign with N levels uses the first N levels.
+ * A teacher's campaign plays the levels of its range (level_range); level n is always the same layout.
  */
 class layout_repository {
     /** @var int Levels in the file. */

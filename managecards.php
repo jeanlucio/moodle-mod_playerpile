@@ -125,9 +125,20 @@ foreach (card_repository::get_cards((int)$instance->id) as $card) {
     ];
 }
 
+$aiavailable = \mod_playerpile\local\ai_question_generator::has_key($context);
+if ($aiavailable) {
+    // The AI dialog asks for the site's AI policy first when the user has not accepted it.
+    $PAGE->requires->js_call_amd('mod_playerpile/ai_policy', 'init', [
+        \mod_playerpile\local\ai_policy::agreed((int)$USER->id),
+    ]);
+    [$firstlevel, $lastlevel] = \mod_playerpile\local\level_range::of($instance);
+    $PAGE->requires->js_call_amd('mod_playerpile/ai_cards', 'init', [$cm->id, $firstlevel, $lastlevel]);
+}
+
 echo $OUTPUT->header();
 echo $OUTPUT->render_from_template('mod_playerpile/managecards', [
     'addurl' => (new moodle_url($baseurl, ['action' => 'edit']))->out(false),
+    'aiavailable' => $aiavailable,
     'cards' => $rows,
     'hascards' => !empty($rows),
     'nobooks' => (int)$instance->booktrios === 0,

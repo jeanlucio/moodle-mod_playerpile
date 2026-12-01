@@ -21,6 +21,7 @@
 
     Context variables required for this template:
     * addurl - URL to add a card.
+    * aiavailable - Whether an AI source can generate cards.
     * cards - Cards: title, preview, placement, editurl, deleteurl.
     * hascards - Whether there is any card.
     * nobooks - Whether the activity deals no book trio (booktrios = 0).
@@ -29,6 +30,7 @@
     Example context (json):
     {
         "addurl": "https://example.com/mod/playerpile/managecards.php?id=1&action=edit",
+        "aiavailable": true,
         "cards": [{"title": "Photosynthesis", "preview": "Plants turn light into...", "placement": "Any level and phase",
             "editurl": "#", "deleteurl": "#"}],
         "hascards": true,
@@ -41,7 +43,14 @@
     {{#nobooks}}
         <div class="alert alert-warning">{{#str}} nobooktrios, mod_playerpile {{/str}}</div>
     {{/nobooks}}
-    <p><a class="btn btn-primary" href="{{addurl}}">{{#str}} addcard, mod_playerpile {{/str}}</a></p>
+    <p>
+        <a class="btn btn-primary" href="{{addurl}}">{{#str}} addcard, mod_playerpile {{/str}}</a>
+        {{#aiavailable}}
+            <button type="button" class="btn btn-outline-primary ms-2" data-action="pl-ai-cards">
+                {{#str}} generatewithai, mod_playerpile {{/str}}
+            </button>
+        {{/aiavailable}}
+    </p>
     {{#hascards}}
         <table class="table table-striped generaltable">
             <thead>

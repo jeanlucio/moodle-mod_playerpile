@@ -60,6 +60,20 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/playerpile:managequestions',
     ],
+    'mod_playerpile_generate_cards' => [
+        'classname' => 'mod_playerpile\external\generate_cards',
+        'description' => 'Generates an AI preview batch of information cards, without saving it.',
+        'type' => 'read',
+        'ajax' => true,
+        'capabilities' => 'mod/playerpile:managecards',
+    ],
+    'mod_playerpile_save_generated_cards' => [
+        'classname' => 'mod_playerpile\external\save_generated_cards',
+        'description' => 'Saves the AI-generated information cards a teacher kept.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/playerpile:managecards',
+    ],
     'mod_playerpile_draw_question' => [
         'classname' => 'mod_playerpile\external\draw_question',
         'description' => 'Draws the question for a question trio or a help, without its answer.',

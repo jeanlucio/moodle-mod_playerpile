@@ -276,7 +276,7 @@ class ai_question_generator {
      * @param context $context Context of the activity requesting generation.
      * @return array Result with keys: success (bool), data (string), message (string).
      */
-    protected static function call_ai(string $prompt, string $description, context $context): array {
+    public static function call_ai(string $prompt, string $description, context $context): array {
         $lasterror = ['success' => false, 'message' => '', 'data' => ''];
 
         if (class_exists(\local_aihub\ai::class)) {

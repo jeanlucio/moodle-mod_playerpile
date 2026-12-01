@@ -133,6 +133,37 @@ class card_repository {
     }
 
     /**
+     * Adds a card the teacher kept from an AI batch: plain text turned into paragraphs, no files.
+     *
+     * @param int $playerpileid Activity instance.
+     * @param array $card ['title' => string, 'text' => string], as ai_card_generator::validate_card() returns it.
+     * @param int $level Level it is meant for, 0 for any.
+     * @param int $phase Phase it is meant for, 0 for any.
+     * @param int $userid Who adds it.
+     * @return int The card id.
+     */
+    public static function add_generated(int $playerpileid, array $card, int $level, int $phase, int $userid): int {
+        global $DB;
+        $now = time();
+        return (int)$DB->insert_record('playerpile_cards', (object)[
+            'playerpileid' => $playerpileid,
+            'title' => $card['title'],
+            'content' => ai_card_generator::to_html($card['text']),
+            'contentformat' => FORMAT_HTML,
+            'cardlevel' => max(0, min(layout_repository::LEVELS, $level)),
+            'cardphase' => max(0, min(layout_repository::PHASES, $phase)),
+            'sortorder' => (int)$DB->get_field(
+                'playerpile_cards',
+                'COALESCE(MAX(sortorder), 0) + 1',
+                ['playerpileid' => $playerpileid]
+            ),
+            'addedby' => $userid,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ]);
+    }
+
+    /**
      * Deletes a card, its files and the record of where it was opened.
      *
      * @param int $playerpileid Activity instance.
