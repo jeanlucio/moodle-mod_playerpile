@@ -57,8 +57,11 @@
         <p class="pl-progress">{{#str}} campaigncomplete, mod_playerpile {{/str}}</p>
     {{/complete}}
     {{#ended}}
-        <p class="pl-progress">{{#str}} noattemptsleft, mod_playerpile {{/str}}</p>
+        {{^retry}}
+            <p class="pl-progress">{{#str}} noattemptsleft, mod_playerpile {{/str}}</p>
+        {{/retry}}
         {{#retry}}
+            <p class="pl-progress">{{#str}} noattemptsleftretry, mod_playerpile {{/str}}</p>
             <form method="post" action="{{url}}" class="pl-buyretry">
                 <input type="hidden" name="action" value="buyretry">
                 <input type="hidden" name="sesskey" value="{{sesskey}}">

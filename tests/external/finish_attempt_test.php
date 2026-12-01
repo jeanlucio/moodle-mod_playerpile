@@ -54,7 +54,8 @@ final class finish_attempt_test extends \advanced_testcase {
         );
 
         $this->assertSame(
-            ['status' => 'won', 'complete' => false, 'nextlevel' => 1, 'nextphase' => 2, 'attemptsleft' => -1],
+            ['status' => 'won', 'complete' => false, 'nextlevel' => 1, 'nextphase' => 2, 'attemptsleft' => -1,
+                'canbuyretry' => false],
             $result
         );
         $this->assertSame('won', $DB->get_field('playerpile_attempts', 'status', ['id' => $start['attemptid']]));

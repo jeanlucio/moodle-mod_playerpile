@@ -31,6 +31,7 @@ use mod_playerpile\tests\playerhud_fixture;
  * @covers     \mod_playerpile\external\buy_question_hint
  * @covers     \mod_playerpile\external\start_attempt
  * @covers     \mod_playerpile\external\draw_question
+ * @covers     \mod_playerpile\external\finish_attempt
  */
 final class hud_purchase_test extends \advanced_testcase {
     use playerhud_fixture;
@@ -122,5 +123,52 @@ final class hud_purchase_test extends \advanced_testcase {
         $this->setUser($this->getDataGenerator()->create_user());
         $this->expectException(\require_login_exception::class);
         buy_help::execute($cm->cmid, $start['attemptid'], 0, [], 'undo');
+    }
+
+    /**
+     * A defeat that uses up the last one tells the game whether the Lobby sells one more, so its message does not say
+     * the campaign is over.
+     *
+     * @return void
+     */
+    public function test_finish_tells_the_game_a_defeat_can_be_bought(): void {
+        $this->resetAfterTest();
+        $this->require_playerhud();
+        $course = $this->getDataGenerator()->create_course();
+        $block = $this->add_playerhud_block($course);
+        $ticket = $this->add_playerhud_item($block, 'Ticket');
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $settings = ['course' => $course->id, 'maxattempts' => 1, 'secondchance' => 0];
+        $plain = $this->getDataGenerator()->create_module('playerpile', $settings);
+        $sold = $this->getDataGenerator()->create_module('playerpile', $settings + ['hud_retry_cost_item' => $ticket]);
+        $this->setUser($student);
+
+        foreach ([[$plain, false], [$sold, true]] as [$cm, $expected]) {
+            $start = start_attempt::execute($cm->cmid);
+            $rules = new \mod_playerpile\local\pile_rules(
+                array_map(fn(array $t): array => [$t['x'], $t['y'], $t['z']], $start['tiles']),
+                $start['figures']
+            );
+            $events = [];
+            while (!$rules->is_full()) {
+                // A figure not in the tray yet fills it fastest.
+                $intray = array_map(fn(array $g): int => $g[0], $rules->tray_groups());
+                $free = $rules->free_tiles();
+                $pick = $free[0];
+                foreach ($free as $t) {
+                    if (!in_array($rules->figures()[$t], $intray, true)) {
+                        $pick = $t;
+                        break;
+                    }
+                }
+                $rules->take($pick);
+                $events[] = ['t' => 'take', 'i' => $pick, 'b' => '', 'via' => ''];
+            }
+            $result = external_api::clean_returnvalue(
+                finish_attempt::execute_returns(),
+                finish_attempt::execute($cm->cmid, $start['attemptid'], 0, $events)
+            );
+            $this->assertSame(['lost', 0, $expected], [$result['status'], $result['attemptsleft'], $result['canbuyretry']]);
+        }
     }
 }

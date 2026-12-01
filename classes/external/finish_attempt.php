@@ -31,6 +31,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use mod_playerpile\local\attempt_manager;
 use mod_playerpile\local\event_log;
+use mod_playerpile\local\hud_shop;
 
 /**
  * Receives the last events, replays the whole phase and records the win or loss the replay reaches.
@@ -86,6 +87,7 @@ class finish_attempt extends external_api {
             'nextlevel' => $result['next']['level'] ?? 0,
             'nextphase' => $result['next']['phase'] ?? 0,
             'attemptsleft' => $result['attemptsleft'] ?? -1,
+            'canbuyretry' => hud_shop::retry_offer($playerpile, (int)$USER->id) !== null,
         ];
     }
 
@@ -101,6 +103,7 @@ class finish_attempt extends external_api {
             'nextlevel' => new external_value(PARAM_INT, 'Level of the next phase, 0 when complete'),
             'nextphase' => new external_value(PARAM_INT, 'Next phase, 0 when complete'),
             'attemptsleft' => new external_value(PARAM_INT, 'Defeats the student may still have, -1 when unlimited'),
+            'canbuyretry' => new external_value(PARAM_BOOL, 'Whether the Lobby sells one more defeat for a PlayerHUD item'),
         ]);
     }
 }
