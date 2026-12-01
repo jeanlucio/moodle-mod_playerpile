@@ -34,12 +34,14 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
         portrait: {
             hud: {x: 20, y: 14, w: 440, h: 40},
             tray: {x: 20, y: 64, w: 500, h: 92},
-            board: {x: 16, y: 180, w: 508, h: 760},
+            board: {x: 16, y: 176, w: 508, h: 680},
+            helps: {x: 20, y: 870, w: 500, h: 78},
         },
         landscape: {
             hud: {x: 40, y: 14, w: 1100, h: 40},
             tray: {x: 340, y: 64, w: 600, h: 92},
             board: {x: 200, y: 176, w: 880, h: 530},
+            helps: {x: 40, y: 196, w: 130, h: 480},
         },
     };
     // A tile is a little taller than wide, like the figures' frame; each layer is drawn this share of a tile up and left.
@@ -75,9 +77,11 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
      * @param {number} options.phase Phase of the level, 1 to 10: which slice of the panorama shows.
      * @param {object} options.strings Labels: header, covered, blocked (with {$a}), tray, slot, locked, live.
      * @param {Function} options.onTap Called with the index of a free tile the student pressed.
+     * @param {Array<object>} options.helps The help buttons: key, label, icon (Font Awesome name).
+     * @param {Function} options.onHelp Called with the key of the help the student pressed.
      * @return {object} The view.
      */
-    const create = ({stage, runtime, shape, tiles, figureUrl, figureName, sceneryUrl, phase, strings, onTap}) => {
+    const create = ({stage, runtime, shape, tiles, figureUrl, figureName, sceneryUrl, phase, strings, onTap, helps, onHelp}) => {
         const layout = LAYOUTS[shape];
         const {back, middle, front, floating} = stage.layers;
 
@@ -102,6 +106,32 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
             stage.place(slot, {x: s * slotW + 4, y: 6, w: slotW - 8, h: layout.tray.h - 12});
             slots.push(slot);
         }
+        // The help bar: a row under the board standing up, a column beside it lying down.
+        const bar = make(front, 'div', 'pl-el pl-helps');
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', strings.helps);
+        stage.place(bar, layout.helps);
+        const vertical = shape === 'landscape';
+        const share = (vertical ? layout.helps.h : layout.helps.w) / (helps.length + 1);
+        const credits = make(bar, 'div', 'pl-el pl-credits');
+        stage.place(credits, vertical ? {x: 0, y: 0, w: layout.helps.w, h: share - 6}
+            : {x: 0, y: 0, w: share - 6, h: layout.helps.h});
+        const helpButtons = {};
+        helps.forEach((help, k) => {
+            const button = make(bar, 'button', 'pl-el pl-help');
+            button.type = 'button';
+            button.dataset.help = help.key;
+            const box = vertical ? {x: 0, y: (k + 1) * share, w: layout.helps.w, h: share - 6}
+                : {x: (k + 1) * share, y: 0, w: share - 6, h: layout.helps.h};
+            stage.place(button, box);
+            const icon = make(button, 'i', `fa-solid fa-${help.icon}`);
+            icon.setAttribute('aria-hidden', 'true');
+            make(button, 'span', 'pl-help-label').textContent = help.label;
+            button.addEventListener('click', () => onHelp(help.key));
+            helpButtons[help.key] = button;
+        });
+        let hinted = [];
+
         const live = make(front, 'div', 'visually-hidden');
         live.setAttribute('aria-live', 'polite');
 
@@ -187,6 +217,7 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
                     const visible = rules.isVisible(i);
                     const figure = rules.figures[i];
                     button.classList.toggle('is-blocked', !free);
+                    button.classList.toggle('is-hint', hinted.includes(i));
                     button.classList.toggle('is-covered', !visible);
                     button.setAttribute('aria-disabled', free ? 'false' : 'true');
                     showFigure(button, visible ? figure : null);
@@ -211,6 +242,37 @@ define(['mod_playerpile/engine/pile_rules'], (PileRulesModule) => {
                     slot.setAttribute('aria-label', label);
                 });
                 live.textContent = strings.live(rules.tray.length, rules.capacity);
+            },
+
+            /**
+             * Shows the state of the help buttons and the free helps left.
+             *
+             * @param {object} states By help key: {available: boolean, blocked: boolean, paid: boolean}.
+             * @param {number} free Free helps left.
+             */
+            renderHelps(states, free) {
+                credits.textContent = strings.freehelps.replace('{$a}', free);
+                Object.keys(helpButtons).forEach(key => {
+                    const state = states[key];
+                    const button = helpButtons[key];
+                    button.classList.toggle('is-blocked', state.blocked);
+                    button.classList.toggle('is-paid', state.paid);
+                    button.setAttribute('aria-disabled', state.available ? 'false' : 'true');
+                    let label = helps.find(h => h.key === key).label;
+                    if (state.blocked) {
+                        label = strings.helpblocked.replace('{$a}', label);
+                    }
+                    button.setAttribute('aria-label', label);
+                });
+            },
+
+            /**
+             * Highlights tiles for the hint help, until the next tile is taken.
+             *
+             * @param {number[]} indexes Tiles to highlight.
+             */
+            hint(indexes) {
+                hinted = indexes;
             },
 
             /**

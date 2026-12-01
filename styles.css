@@ -386,3 +386,94 @@ body.path-mod-playerpile .pl-row-actions {
 body.path-mod-playerpile .badge.pl-status-disabled {
     color: var(--bs-dark, #000);
 }
+
+/* The help bar and the free helps left. */
+.path-mod-playerpile .pl-credits {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.25rem;
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: center;
+    background-color: rgba(0, 0, 0, 0.55);
+    border-radius: 0.5rem;
+}
+
+.path-mod-playerpile .pl-help {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--bs-white, #fff);
+    background-color: rgba(43, 28, 14, 0.85);
+    border: 2px solid var(--pl-wood, #8a6a3a);
+    border-radius: 0.75rem;
+}
+
+.path-mod-playerpile .pl-help .fa-solid {
+    font-size: 1.6rem;
+}
+
+.path-mod-playerpile .pl-help[aria-disabled="true"] {
+    opacity: 0.45;
+}
+
+.path-mod-playerpile .pl-help.is-blocked {
+    border-color: var(--bs-danger, #dc3545);
+}
+
+.path-mod-playerpile .pl-help.is-paid {
+    border-color: var(--bs-success, #198754);
+}
+
+/* The hint help points at these tiles until the next one is taken. */
+.path-mod-playerpile .pl-tile.is-hint {
+    outline: 4px solid var(--bs-warning, #ffc107);
+    outline-offset: 2px;
+}
+
+/* The question dialog is hoisted to the end of the body, outside the game: scoped by its own classes. */
+.pl-question .pl-question-text {
+    margin-block-end: 1rem;
+    font-size: 1.15rem;
+}
+
+.pl-question .pl-question-options {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.pl-question .pl-question-option {
+    text-align: start;
+}
+
+.pl-question .pl-question-option.is-right {
+    color: var(--bs-white, #fff);
+    background-color: var(--bs-success, #198754);
+    border-color: var(--bs-success, #198754);
+}
+
+.pl-question .pl-question-option.is-wrong {
+    color: var(--bs-white, #fff);
+    background-color: var(--bs-danger, #dc3545);
+    border-color: var(--bs-danger, #dc3545);
+}
+
+.pl-question .pl-question-result {
+    margin-block-start: 1rem;
+    font-weight: 700;
+}
+
+.pl-question .pl-question-feedback {
+    margin-block-start: 0.75rem;
+}
+
+.pl-question .pl-question-continue {
+    margin-block-start: 1rem;
+    text-align: end;
+}

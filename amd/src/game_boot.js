@@ -32,6 +32,7 @@ define([
     'core/ajax',
     'core/notification',
     'core/str',
+    'core/toast',
     'core/modal_save_cancel',
     'core/modal_events',
     'mod_playerpile/stage/stage',
@@ -39,29 +40,32 @@ define([
     'mod_playerpile/stage/sound',
     'mod_playerpile/engine/pile_rules',
     'mod_playerpile/board_view',
-], (Ajax, Notification, Str, ModalSaveCancel, ModalEvents, Stage, RuntimeModule, Sound, PileRulesModule, BoardView) => {
+    'mod_playerpile/question_modal',
+], (Ajax, Notification, Str, Toast, ModalSaveCancel, ModalEvents, Stage, RuntimeModule, Sound, PileRulesModule, BoardView,
+    QuestionModal) => {
     'use strict';
 
     // Common figures in the order a level adds them (the first six are the most distinct); 100 and 101 are specials.
     const FIGURES = ['star', 'potion', 'emerald', 'mushroom', 'swords', 'chest', 'key', 'helmet', 'scroll', 'bow', 'torch',
         'coin', 'drumstick', 'axe', 'hourglass', 'quill', 'staff', 'shield'];
     const SPECIALS = {'100': 'question', '101': 'book'};
+    const QUESTION = 100;
     const SAVE_EVERY_MS = 10000;
     const SAVE_EVERY_EVENTS = 20;
+    // The help bar; the second chance is offered when the tray is full instead.
+    const HELPS = [
+        {key: 'extraslot', icon: 'plus'},
+        {key: 'undo', icon: 'rotate-left'},
+        {key: 'hint', icon: 'lightbulb'},
+        {key: 'shuffle', icon: 'shuffle'},
+    ];
 
-    const STRING_KEYS = ['backtolobby', 'blockedtile', 'campaigncomplete', 'coveredtile', 'endphase', 'error', 'levelphase',
-        'nextphase', 'phaselost', 'phaselostbody', 'phasewon', 'phasewonbody', 'secondchanceoffer', 'secondchancetitle',
-        'sound', 'tray', 'trayslot', 'trayslotlocked', 'traystate', 'tryagain', 'usesecondchance',
-        ...FIGURES.map(f => `figure_${f}`), 'figure_question', 'figure_book'];
-
-    /**
-     * Name of a figure, from the loaded strings.
-     *
-     * @param {object} strings Loaded strings by key.
-     * @param {number} figure Figure code.
-     * @return {string}
-     */
-    const nameOf = (strings, figure) => strings[`figure_${SPECIALS[figure] || FIGURES[figure]}`];
+    const STRING_KEYS = ['answerforsecondchance', 'backtolobby', 'blockedtile', 'campaigncomplete', 'coveredtile', 'endphase',
+        'error', 'freehelpgained', 'freehelps', 'help_extraslot', 'help_hint', 'help_shuffle', 'help_undo', 'helpblocked',
+        'helpblockednow', 'helpquestiontitle', 'helps', 'levelphase', 'nextphase', 'nohint', 'phaselost', 'phaselostbody',
+        'phasewon', 'phasewonbody', 'questiontitle', 'answerright', 'answerwrong', 'secondchanceask', 'secondchanceoffer',
+        'secondchancetitle', 'sound', 'tray', 'trayslot', 'trayslotlocked', 'traystate', 'tryagain', 'usesecondchance',
+        ...FIGURES.map(f => `figure_${f}`), 'figure_question', 'figure_book', 'help_secondchance'];
 
     /**
      * Calls a web service of the plugin.
@@ -99,6 +103,34 @@ define([
     };
 
     /**
+     * Tiles the hint help points at: a free tile that completes a pair in the tray, else two that join a single, else a
+     * whole trio of free tiles.
+     *
+     * @param {object} rules The PileRules of the phase.
+     * @return {number[]}
+     */
+    const hintTiles = rules => {
+        const free = rules.freeTiles();
+        const byFigure = new Map();
+        free.forEach(t => byFigure.set(rules.figures[t], [...(byFigure.get(rules.figures[t]) || []), t]));
+        const groups = rules.trayGroups();
+        for (const need of [2, 1]) {
+            for (const [figure, count] of groups) {
+                const tiles = byFigure.get(figure) || [];
+                if (count === need && tiles.length >= 3 - need) {
+                    return tiles.slice(0, 3 - need);
+                }
+            }
+        }
+        for (const tiles of byFigure.values()) {
+            if (tiles.length >= 3) {
+                return tiles.slice(0, 3);
+            }
+        }
+        return [];
+    };
+
+    /**
      * Starts the game inside its container.
      *
      * @return {Promise<void>}
@@ -116,6 +148,7 @@ define([
         STRING_KEYS.forEach((key, k) => {
             strings[key] = values[k];
         });
+        const nameOf = figure => strings[`figure_${SPECIALS[figure] || FIGURES[figure]}`];
 
         /**
          * Reports a refused call (a rule the server enforced, the attempt gone) and reloads from the server's state.
@@ -179,11 +212,18 @@ define([
 
         const tiles = data.tiles.map(({x, y, z}) => [x, y, z]);
         const rules = new PileRulesModule.PileRules(tiles, data.figures);
+        const credits = {};
+        data.state.credits.forEach(({booster, count}) => {
+            credits[booster] = count;
+        });
         const state = {
             events: [],
             sent: data.eventoffset,
             undo: [],
-            free: data.freeboosters,
+            free: data.state.freecredits,
+            credits,
+            blocked: new Set(data.state.blocked),
+            pending: data.state.pendingquestions,
             secondchanceused: false,
             busy: false,
             over: false,
@@ -194,16 +234,20 @@ define([
          * Applies one event to the rules and the help counters, the way the server's replay does.
          *
          * @param {object} event The event.
+         * @param {boolean} counted Whether the help payment still has to be taken from the counters (false on resume,
+         *     where the server's counters already include it).
          * @return {number|null} Figure of a trio that vanished.
          */
-        const apply = event => {
+        const apply = (event, counted) => {
             if (event.t === 'take') {
                 const trio = rules.take(event.i);
                 state.undo = trio === null ? [...state.undo, event.i] : [];
                 return trio;
             }
-            if (event.via === 'free') {
+            if (counted && event.via === 'free') {
                 state.free--;
+            } else if (counted && event.via === 'answer') {
+                state.credits[event.b]--;
             }
             if (event.b === 'extraslot') {
                 rules.capacity = PileRulesModule.EXTRA_CAPACITY;
@@ -218,18 +262,19 @@ define([
         };
 
         data.events.forEach(event => {
-            apply(event);
+            apply(event, false);
             state.events.push(event);
         });
 
         /**
-         * Sends the events the server does not have yet.
+         * Sends the events the server does not have yet; resolves with the server's answer, or null.
          *
-         * @return {Promise<void>}
+         * @param {boolean} [force] Send even with nothing new (to fetch the figures after a shuffle).
+         * @return {Promise<object|null>}
          */
-        const checkpoint = async() => {
-            if (state.saving || state.over || state.events.length <= state.sent) {
-                return;
+        const checkpoint = async(force = false) => {
+            if (state.saving || state.over || (!force && state.events.length <= state.sent)) {
+                return null;
             }
             state.saving = true;
             try {
@@ -240,19 +285,155 @@ define([
                     events: state.events.slice(state.sent),
                 });
                 state.sent = result.eventoffset;
+                return result;
             } catch (error) {
                 state.over = true;
                 await fail(error);
+                return null;
             } finally {
                 state.saving = false;
             }
         };
 
         /**
-         * Finishes the phase and shows the outcome the server decided.
+         * Draws a question from the server for a question trio or a help, sending the pending events with it.
          *
+         * @param {string} purpose 'tile' or 'booster'.
+         * @param {string} booster The help.
+         * @return {Promise<object|null>} The question, or null after an error.
+         */
+        const draw = async(purpose, booster = '') => {
+            try {
+                const question = await call('draw_question', {
+                    cmid,
+                    attemptid: data.attemptid,
+                    eventoffset: state.sent,
+                    events: state.events.slice(state.sent),
+                    purpose,
+                    booster,
+                });
+                state.sent = question.eventoffset;
+                return question;
+            } catch (error) {
+                state.over = true;
+                await fail(error);
+                return null;
+            }
+        };
+
+        let view = null;
+        const helpState = () => {
+            const states = {};
+            HELPS.forEach(({key}) => {
+                let usable = !state.over && !state.blocked.has(key);
+                if (key === 'extraslot') {
+                    usable = usable && rules.capacity < PileRulesModule.EXTRA_CAPACITY;
+                } else if (key === 'undo') {
+                    usable = usable && state.undo.length > 0;
+                } else if (key === 'hint') {
+                    usable = usable && data.hints;
+                }
+                states[key] = {available: usable, blocked: state.blocked.has(key), paid: (state.credits[key] || 0) > 0};
+            });
+            return states;
+        };
+        const redraw = () => {
+            view.render(rules);
+            view.renderHelps(helpState(), state.free);
+        };
+
+        /**
+         * Asks the questions of the question trios not served yet; a right answer earns a free help.
+         *
+         * @return {Promise<boolean>} False when an error ended the game.
+         */
+        const askTileQuestions = async() => {
+            while (state.pending > 0) {
+                const question = await draw('tile');
+                if (!question) {
+                    return false;
+                }
+                const result = await QuestionModal.ask({cmid, attemptid: data.attemptid, question, title: strings.questiontitle,
+                    strings: {right: strings.answerright, wrong: strings.answerwrong}, closable: false});
+                if (result && result.error) {
+                    state.over = true;
+                    await fail(result.error);
+                    return false;
+                }
+                if (result) {
+                    state.pending--;
+                    if (result.correct) {
+                        state.free++;
+                        Toast.add(strings.freehelpgained);
+                    }
+                }
+                redraw();
+            }
+            return true;
+        };
+
+        /**
+         * Pays for a help: a help already paid by an answer, else a free help, else a question. Resolves with how it
+         * was paid ('answer' or 'free'), or null when it was not (closed, wrong answer, error).
+         *
+         * @param {string} key The help.
+         * @return {Promise<string|null>}
+         */
+        const pay = async key => {
+            if ((state.credits[key] || 0) > 0) {
+                return 'answer';
+            }
+            if (state.free > 0) {
+                return 'free';
+            }
+            const question = await draw('booster', key);
+            if (!question) {
+                return null;
+            }
+            const title = strings.helpquestiontitle.replace('{$a}', strings[`help_${key}`]);
+            const result = await QuestionModal.ask({cmid, attemptid: data.attemptid, question, title,
+                strings: {right: strings.answerright, wrong: strings.answerwrong}});
+            if (result && result.error) {
+                state.over = true;
+                await fail(result.error);
+                return null;
+            }
+            if (!result) {
+                return null;
+            }
+            if (!result.correct) {
+                state.blocked.add(key);
+                Toast.add(strings.helpblockednow.replace('{$a}', strings[`help_${key}`]), {type: 'warning'});
+                redraw();
+                return null;
+            }
+            state.credits[key] = (state.credits[key] || 0) + 1;
+            return 'answer';
+        };
+
+        /**
+         * Logs and applies a paid help.
+         *
+         * @param {string} key The help.
+         * @param {string} via 'answer' or 'free'.
          * @return {Promise<void>}
          */
+        const useHelp = async(key, via) => {
+            const event = {t: 'boost', i: -1, b: key, via};
+            apply(event, true);
+            state.events.push(event);
+            if (key === 'shuffle') {
+                // The new arrangement comes from the server's replay, which draws it with the attempt's seed.
+                const result = await checkpoint(true);
+                if (result) {
+                    rules.figures = result.figures;
+                }
+            } else if (key === 'hint') {
+                view.hint(hintTiles(rules));
+            }
+            redraw();
+        };
+
         const finish = async() => {
             state.over = true;
             let result;
@@ -269,11 +450,9 @@ define([
             }
             const won = result.status === 'won';
             let body = won ? strings.phasewonbody : strings.phaselostbody;
-            if (result.complete) {
-                body = strings.campaigncomplete;
-            }
             let next = won ? strings.nextphase : strings.tryagain;
             if (result.complete) {
+                body = strings.campaigncomplete;
                 next = strings.backtolobby;
             }
             const again = await ask(won ? strings.phasewon : strings.phaselost, body, next, strings.backtolobby);
@@ -285,28 +464,49 @@ define([
         };
 
         /**
-         * The tray is full: offers the second chance when it can be paid with a free help, otherwise ends the phase.
+         * The tray is full: offers the second chance, paid with a free help or a right answer, or ends the phase.
          *
          * @return {Promise<void>}
          */
         const trayFull = async() => {
-            const offer = data.secondchance && !state.secondchanceused && state.free > 0;
-            if (offer && await ask(strings.secondchancetitle, strings.secondchanceoffer, strings.usesecondchance,
-                    strings.endphase)) {
-                const event = {t: 'boost', i: -1, b: 'secondchance', via: 'free'};
-                apply(event);
-                state.events.push(event);
-                view.render(rules);
-                return;
+            const possible = data.secondchance && !state.secondchanceused && !state.blocked.has('secondchance');
+            if (possible) {
+                const free = (state.credits.secondchance || 0) > 0 || state.free > 0;
+                const offer = free ? strings.secondchanceoffer : strings.secondchanceask;
+                const yes = free ? strings.usesecondchance : strings.answerforsecondchance;
+                if (await ask(strings.secondchancetitle, offer, yes, strings.endphase)) {
+                    const via = await pay('secondchance');
+                    if (via) {
+                        await useHelp('secondchance', via);
+                        return;
+                    }
+                }
             }
             await finish();
         };
 
         /**
-         * A free tile was pressed: it flies to the tray, a trio may vanish, and the phase may end.
+         * After a move: questions for a question trio, then the end of the phase or a checkpoint.
          *
-         * @param {number} i Tile index.
+         * @param {number|null} trio Figure of the trio that vanished.
+         * @return {Promise<void>}
          */
+        const afterMove = async trio => {
+            if (trio === QUESTION) {
+                state.pending++;
+            }
+            if (state.pending > 0 && !await askTileQuestions()) {
+                return;
+            }
+            if (rules.isCleared()) {
+                await finish();
+            } else if (rules.isFull()) {
+                await trayFull();
+            } else if (state.events.length - state.sent >= SAVE_EVERY_EVENTS) {
+                await checkpoint();
+            }
+        };
+
         const onTap = i => {
             if (state.busy || state.over || !rules.isFree(i)) {
                 return;
@@ -317,33 +517,51 @@ define([
             const lastSame = shown.map(t => rules.figures[t]).lastIndexOf(figure);
             const slot = lastSame >= 0 ? lastSame + 1 : shown.length;
             sound.playEffect('swap');
-            view.fly(i, figure, slot, () => {
+            view.hint([]);
+            view.fly(i, figure, slot, async() => {
                 const event = {t: 'take', i, b: '', via: ''};
-                const trio = apply(event);
+                const trio = apply(event, true);
                 state.events.push(event);
                 if (trio !== null) {
                     sound.playEffect('match');
                 }
-                view.render(rules);
+                redraw();
+                await afterMove(trio);
                 state.busy = false;
-                if (rules.isCleared()) {
-                    finish();
-                } else if (rules.isFull()) {
-                    trayFull();
-                } else if (state.events.length - state.sent >= SAVE_EVERY_EVENTS) {
-                    checkpoint();
-                }
             });
         };
 
+        const onHelp = async key => {
+            const available = helpState()[key].available;
+            if (state.busy || state.over || !available) {
+                if (state.blocked.has(key)) {
+                    Toast.add(strings.helpblocked.replace('{$a}', strings[`help_${key}`]), {type: 'warning'});
+                }
+                return;
+            }
+            if (key === 'hint' && hintTiles(rules).length === 0) {
+                Toast.add(strings.nohint);
+                return;
+            }
+            state.busy = true;
+            try {
+                const via = await pay(key);
+                if (via) {
+                    await useHelp(key, via);
+                }
+            } finally {
+                state.busy = false;
+            }
+        };
+
         const header = strings.levelphase.replace('{$a->level}', data.level).replace('{$a->phase}', data.phase);
-        const view = BoardView.create({
+        view = BoardView.create({
             stage,
             runtime,
             shape,
             tiles,
             figureUrl: figure => `${pix}/tiles/${SPECIALS[figure] || FIGURES[figure]}.webp`,
-            figureName: figure => nameOf(strings, figure),
+            figureName: nameOf,
             sceneryUrl: `${pix}/stages/${data.stage}.webp`,
             phase: data.phase,
             strings: {
@@ -353,11 +571,16 @@ define([
                 tray: strings.tray,
                 slot: strings.trayslot,
                 locked: strings.trayslotlocked,
+                helps: strings.helps,
+                freehelps: strings.freehelps,
+                helpblocked: strings.helpblocked,
                 live: (used, total) => strings.traystate.replace('{$a->used}', used).replace('{$a->total}', total),
             },
             onTap,
+            helps: HELPS.map(help => ({...help, label: strings[`help_${help.key}`]})),
+            onHelp,
         });
-        view.render(rules);
+        redraw();
 
         window.setInterval(checkpoint, SAVE_EVERY_MS);
         document.addEventListener('visibilitychange', () => {
@@ -365,11 +588,9 @@ define([
                 checkpoint();
             }
         });
-        if (rules.isCleared()) {
-            finish();
-        } else if (rules.isFull()) {
-            trayFull();
-        }
+        state.busy = true;
+        await afterMove(null);
+        state.busy = false;
     };
 
     return {init};

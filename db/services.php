@@ -60,4 +60,18 @@ $functions = [
         'ajax' => true,
         'capabilities' => 'mod/playerpile:managequestions',
     ],
+    'mod_playerpile_draw_question' => [
+        'classname' => 'mod_playerpile\external\draw_question',
+        'description' => 'Draws the question for a question trio or a help, without its answer.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/playerpile:play',
+    ],
+    'mod_playerpile_answer_question' => [
+        'classname' => 'mod_playerpile\external\answer_question',
+        'description' => 'Checks and records the answer to a drawn question.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'mod/playerpile:play',
+    ],
 ];

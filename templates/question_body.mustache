@@ -1,0 +1,45 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template mod_playerpile/question_body
+
+    Body of the question dialog: the question and one button per answer. text and options[].text come already
+    formatted by format_text() on the server, so they are output as HTML.
+
+    Context variables required for this template:
+    * text - Question text, formatted.
+    * options - Answers: id, text (formatted).
+
+    Example context (json):
+    {
+        "text": "<p>Is the Sun a star?</p>",
+        "options": [{"id": 1, "text": "True"}, {"id": 2, "text": "False"}]
+    }
+}}
+<div class="pl-question" data-region="pl-question">
+    <div class="pl-question-text" tabindex="-1">{{{text}}}</div>
+    <div class="pl-question-options" role="group">
+        {{#options}}
+            <button type="button" class="btn btn-outline-primary pl-question-option" data-answerid="{{id}}">{{{text}}}</button>
+        {{/options}}
+    </div>
+    <div class="pl-question-result" data-region="pl-question-result" role="status" aria-live="polite" hidden></div>
+    <div class="pl-question-feedback alert alert-info" data-region="pl-question-feedback" hidden></div>
+    <div class="pl-question-continue" data-region="pl-question-continue" hidden>
+        <button type="button" class="btn btn-primary">{{#str}} continue, mod_playerpile {{/str}}</button>
+    </div>
+</div>

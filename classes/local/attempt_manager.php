@@ -100,7 +100,9 @@ class attempt_manager {
                 return null;
             }
             $phase = layout_repository::get_phase($next['level'], $next['phase']);
-            $specials = deal_generator::special_counts(intdiv($phase['count'], 3), 0, 0);
+            // Question tiles only when there is a question to ask; book tiles join with the information cards.
+            $questions = questions_repository::has_approved_question((int)$playerpile->id) ? (int)$playerpile->questiontrios : 0;
+            $specials = deal_generator::special_counts(intdiv($phase['count'], 3), $questions, 0);
             $deal = deal_generator::deal_for_attempt($phase, $specials, random_int(1, 0xFFFFFFFF));
             $now = time();
             $attempt = (object)[
@@ -135,23 +137,54 @@ class attempt_manager {
      */
     public static function client_data(\stdClass $attempt): array {
         $phase = layout_repository::get_phase((int)$attempt->attemptlevel, (int)$attempt->attemptphase);
+        [, $result] = self::merge_and_replay($attempt, (int)$attempt->eventoffset, []);
         return [
             'attemptid' => (int)$attempt->id,
             'level' => (int)$attempt->attemptlevel,
             'phase' => (int)$attempt->attemptphase,
             'stage' => self::STAGES[(int)$attempt->attemptlevel - 1],
             'tiles' => array_map(fn(array $t): array => ['x' => $t[0], 'y' => $t[1], 'z' => $t[2]], $phase['tiles']),
-            'figures' => self::deal($attempt, $phase),
+            // The figures after the replay: a shuffle changes only tiles still on the board, so replaying every tap on
+            // these final figures gives the same trios as the original play did.
+            'figures' => $result['figures'],
             'types' => (int)$phase['types'],
             'seed' => (int)$attempt->seed,
             'freeboosters' => (int)$attempt->freeboosters,
             'secondchance' => (bool)$attempt->secondchance,
             'hints' => (bool)$attempt->hints,
             'eventoffset' => (int)$attempt->eventoffset,
+            'state' => self::resume_state($attempt, $result),
             'events' => array_map(
                 fn(array $e): array => $e + ['i' => -1, 'b' => '', 'via' => ''],
                 event_log::decode($attempt->eventlog)
             ),
+        ];
+    }
+
+    /**
+     * What a resumed client cannot rebuild from the events alone: the free helps and paid helps left, the helps a wrong
+     * answer blocked, and the question trios still waiting for their question.
+     *
+     * @param \stdClass $attempt The attempt.
+     * @param array $result Replay of its stored log.
+     * @return array
+     */
+    private static function resume_state(\stdClass $attempt, array $result): array {
+        global $DB;
+        $open = $DB->count_records_select(
+            'playerpile_attempt_questions',
+            'attemptid = :attemptid AND purpose = :purpose AND correct IS NULL',
+            ['attemptid' => $attempt->id, 'purpose' => 'tile']
+        );
+        $credits = [];
+        foreach ($result['credits'] as $booster => $count) {
+            $credits[] = ['booster' => $booster, 'count' => $count];
+        }
+        return [
+            'freecredits' => $result['freecredits'],
+            'credits' => $credits,
+            'blocked' => $result['blocked'],
+            'pendingquestions' => $result['pendingquestions'] + $open,
         ];
     }
 
@@ -163,7 +196,8 @@ class attempt_manager {
      * @param int $attemptid Attempt.
      * @param int $offset Index of the first event sent.
      * @param array $events New events, as received by the web service.
-     * @return array ['eventoffset' => events stored, 'status' => 'playing'|'won'|'lost'].
+     * @return array ['eventoffset' => events stored, 'status' => 'playing'|'won'|'lost', 'figures' => current figure of each
+     *     tile (changed by a shuffle)].
      * @throws \moodle_exception When the attempt is not the student's, is over, or the log is rejected.
      */
     public static function save(\stdClass $playerpile, int $userid, int $attemptid, int $offset, array $events): array {
@@ -178,7 +212,7 @@ class attempt_manager {
                 'boostersused' => $result['boostersused'],
                 'timemodified' => time(),
             ]);
-            return ['eventoffset' => count($log), 'status' => $result['status']];
+            return ['eventoffset' => count($log), 'status' => $result['status'], 'figures' => $result['figures']];
         });
     }
 
@@ -201,6 +235,15 @@ class attempt_manager {
             [$log, $result] = self::merge_and_replay($attempt, $offset, $events);
             if ($result['status'] === 'playing') {
                 throw new \moodle_exception('attemptnotover', 'mod_playerpile');
+            }
+            // Every question trio of a won phase must have been asked and answered (CA05).
+            $unanswered = $DB->record_exists_select(
+                'playerpile_attempt_questions',
+                'attemptid = :attemptid AND purpose = :purpose AND correct IS NULL',
+                ['attemptid' => $attempt->id, 'purpose' => 'tile']
+            );
+            if ($result['status'] === 'won' && ($result['pendingquestions'] > 0 || $unanswered)) {
+                throw new \moodle_exception('questionspending', 'mod_playerpile');
             }
             $now = time();
             $DB->update_record('playerpile_attempts', (object)[
@@ -235,6 +278,23 @@ class attempt_manager {
     }
 
     /**
+     * The questions drawn in an attempt, in the shape the replay reads: where each was drawn and its outcome.
+     *
+     * @param \stdClass $attempt The attempt.
+     * @return array
+     */
+    public static function answers(\stdClass $attempt): array {
+        global $DB;
+        $rows = $DB->get_records('playerpile_attempt_questions', ['attemptid' => $attempt->id], 'eventoffset ASC, id ASC');
+        return array_values(array_map(fn(\stdClass $r): array => [
+            'at' => (int)$r->eventoffset,
+            'purpose' => $r->purpose,
+            'booster' => $r->booster,
+            'correct' => $r->correct === null ? null : (bool)$r->correct,
+        ], $rows));
+    }
+
+    /**
      * The student's attempt in progress, if any.
      *
      * @param \stdClass $playerpile Activity instance.
@@ -263,7 +323,7 @@ class attempt_manager {
      * @return \stdClass
      * @throws \moodle_exception When no such attempt is in progress.
      */
-    private static function own_attempt(\stdClass $playerpile, int $userid, int $attemptid): \stdClass {
+    public static function own_attempt(\stdClass $playerpile, int $userid, int $attemptid): \stdClass {
         global $DB;
         $attempt = $DB->get_record('playerpile_attempts', [
             'id' => $attemptid,
@@ -286,7 +346,7 @@ class attempt_manager {
      * @return array [the merged log, the replay result].
      * @throws \moodle_exception When the batch is malformed, too long, or the rules reject the log.
      */
-    private static function merge_and_replay(\stdClass $attempt, int $offset, array $events): array {
+    public static function merge_and_replay(\stdClass $attempt, int $offset, array $events): array {
         $incoming = event_log::normalise($events);
         if ($incoming === null) {
             throw new \moodle_exception('invalideventlog', 'mod_playerpile');
@@ -301,7 +361,7 @@ class attempt_manager {
             'secondchance' => (bool)$attempt->secondchance,
             'hints' => (bool)$attempt->hints,
         ];
-        $result = replay::run($phase, self::deal($attempt, $phase), (int)$attempt->seed, $config, $log);
+        $result = replay::run($phase, self::deal($attempt, $phase), (int)$attempt->seed, $config, $log, self::answers($attempt));
         if (!$result['valid']) {
             throw new \moodle_exception('invalideventlog', 'mod_playerpile');
         }
@@ -317,7 +377,7 @@ class attempt_manager {
      * @return mixed What the function returns.
      * @throws \moodle_exception When the lock is not obtained in time.
      */
-    private static function locked(\stdClass $playerpile, int $userid, callable $work): mixed {
+    public static function locked(\stdClass $playerpile, int $userid, callable $work): mixed {
         $factory = \core\lock\lock_config::get_lock_factory('mod_playerpile');
         $lock = $factory->get_lock("attempt_{$playerpile->id}_{$userid}", self::LOCK_TIMEOUT);
         if (!$lock) {

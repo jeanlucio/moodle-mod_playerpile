@@ -53,7 +53,9 @@ final class save_progress_test extends \advanced_testcase {
             save_progress::execute($cm->cmid, $start['attemptid'], 0, $events)
         );
 
-        $this->assertSame(['eventoffset' => 1, 'status' => 'playing'], $result);
+        $this->assertSame(1, $result['eventoffset']);
+        $this->assertSame('playing', $result['status']);
+        $this->assertSame($start['figures'], $result['figures']);
         $this->expectExceptionMessage(get_string('attemptgone', 'mod_playerpile'));
         save_progress::execute($cm2->cmid, $start['attemptid'], 1, []);
     }

@@ -98,6 +98,17 @@ class start_attempt extends external_api {
             'secondchance' => new external_value(PARAM_BOOL, 'Whether the second chance is offered', VALUE_OPTIONAL),
             'hints' => new external_value(PARAM_BOOL, 'Whether the hint help is available', VALUE_OPTIONAL),
             'eventoffset' => new external_value(PARAM_INT, 'Events already accepted', VALUE_OPTIONAL),
+            'state' => new external_single_structure([
+                'freecredits' => new external_value(PARAM_INT, 'Free helps left'),
+                'credits' => new external_multiple_structure(new external_single_structure([
+                    'booster' => new external_value(PARAM_ALPHA, 'Help'),
+                    'count' => new external_value(PARAM_INT, 'Paid by a right answer and not used yet'),
+                ])),
+                'blocked' => new external_multiple_structure(
+                    new external_value(PARAM_ALPHA, 'Help blocked by a wrong answer until the end of the phase')
+                ),
+                'pendingquestions' => new external_value(PARAM_INT, 'Question trios still waiting for their question'),
+            ], 'State the events alone do not rebuild', VALUE_OPTIONAL),
             'events' => event_log::structure(),
         ]);
     }

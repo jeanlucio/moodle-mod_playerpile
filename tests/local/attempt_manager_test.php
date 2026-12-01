@@ -93,7 +93,8 @@ final class attempt_manager_test extends \advanced_testcase {
         $half = intdiv(count($events), 2);
 
         $saved = attempt_manager::save($playerpile, (int)$student->id, (int)$attempt->id, 0, array_slice($events, 0, $half));
-        $this->assertSame(['eventoffset' => $half, 'status' => 'playing'], $saved);
+        $this->assertSame($half, $saved['eventoffset']);
+        $this->assertSame('playing', $saved['status']);
 
         $resumed = attempt_manager::client_data(attempt_manager::start($playerpile, (int)$student->id));
         $this->assertSame($half, $resumed['eventoffset']);
@@ -234,5 +235,30 @@ final class attempt_manager_test extends \advanced_testcase {
 
         $this->assertNotEquals($attempt->id, $new->id);
         $this->assertSame('abandoned', $DB->get_field('playerpile_attempts', 'status', ['id' => $attempt->id]));
+    }
+
+    /**
+     * After a shuffle, a resumed attempt gets the shuffled figures, and replaying the log on them gives the same board.
+     *
+     * @return void
+     */
+    public function test_resume_after_shuffle(): void {
+        [$playerpile, $student] = $this->setup_activity(['freeboosters' => 1]);
+        $attempt = attempt_manager::start($playerpile, (int)$student->id);
+        $events = array_slice(self::winning_events($attempt), 0, 5);
+        $events[] = ['t' => 'boost', 'i' => -1, 'b' => 'shuffle', 'via' => 'free'];
+        $saved = attempt_manager::save($playerpile, (int)$student->id, (int)$attempt->id, 0, $events);
+
+        $data = attempt_manager::client_data(attempt_manager::start($playerpile, (int)$student->id));
+
+        $this->assertSame($saved['figures'], $data['figures']);
+        $phase = layout_repository::get_phase(1, 1);
+        $this->assertNotSame(attempt_manager::deal($attempt, $phase), $data['figures']);
+        $rules = new pile_rules($phase['tiles'], $data['figures']);
+        foreach (array_slice($events, 0, 5) as $event) {
+            $this->assertTrue($rules->is_free($event['i']));
+            $rules->take($event['i']);
+        }
+        $this->assertSame(0, $data['state']['freecredits']);
     }
 }
