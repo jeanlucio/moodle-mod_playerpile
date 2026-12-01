@@ -96,7 +96,7 @@ final class lib_instance_test extends \advanced_testcase {
         $kept = $this->getDataGenerator()->create_module('playerpile', ['course' => $other->id]);
 
         $cm = get_coursemodule_from_instance('playerpile', $instance->id, $course->id, false, MUST_EXIST);
-        course_delete_module($cm->id);
+        self::delete_module($course, (int)$cm->id);
 
         $this->assertFalse($DB->record_exists('playerpile', ['id' => $instance->id]));
         $this->assertTrue($DB->record_exists('playerpile', ['id' => $kept->id]));
@@ -127,7 +127,7 @@ final class lib_instance_test extends \advanced_testcase {
             \mod_playerpile\local\attempt_manager::start($DB->get_record('playerpile', ['id' => $instance->id]), (int)$student->id);
         }
 
-        course_delete_module($a->cmid);
+        self::delete_module($course, (int)$a->cmid);
 
         $this->assertSame(0, $DB->count_records('playerpile_attempts', ['playerpileid' => $a->id]));
         $this->assertSame(1, $DB->count_records('playerpile_attempts', ['playerpileid' => $b->id]));
@@ -158,5 +158,23 @@ final class lib_instance_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('playerpile_attempts'));
         $remaining = $DB->get_record('playerpile_attempts', []);
         $this->assertSame((int)$other->id, (int)$DB->get_field('playerpile', 'course', ['id' => $remaining->playerpileid]));
+    }
+
+    /**
+     * Deletes a course module the way the running core version does.
+     *
+     * course_delete_module() is deprecated since Moodle 5.2 (MDL-86856) in favour of cmactions::delete(), which does
+     * not exist before 5.2.
+     *
+     * @param \stdClass $course The course.
+     * @param int $cmid The course module.
+     * @return void
+     */
+    private static function delete_module(\stdClass $course, int $cmid): void {
+        if (method_exists(\core_courseformat\local\cmactions::class, 'delete')) {
+            (new \core_courseformat\local\cmactions($course))->delete($cmid);
+        } else {
+            course_delete_module($cmid);
+        }
     }
 }
