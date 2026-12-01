@@ -36,13 +36,15 @@ final class mod_form_test extends \advanced_testcase {
 
     #[\Override]
     protected function setUp(): void {
-        global $CFG;
+        global $CFG, $PAGE;
         parent::setUp();
         $this->resetAfterTest();
         $this->setAdminUser();
         require_once($CFG->dirroot . '/mod/playerpile/mod_form.php');
         require_once($CFG->dirroot . '/mod/playerpile/lib.php');
         $this->course = $this->getDataGenerator()->create_course(['enablecompletion' => 1]);
+        // The form reads the course through $COURSE (sections, completion), so the page is set on it once.
+        $PAGE->set_course($this->course);
     }
 
     /**
@@ -52,15 +54,104 @@ final class mod_form_test extends \advanced_testcase {
      * @return array [form, instance]
      */
     private function build_form(array $settings = []): array {
-        global $DB, $PAGE;
+        global $DB;
         $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $this->course->id] + $settings);
         $cm = get_coursemodule_from_instance('playerpile', $instance->id);
-        $PAGE->set_course($this->course);
         $data = $DB->get_record('playerpile', ['id' => $instance->id]);
         $data->instance = $instance->id;
         $data->id = $cm->id;
         $data->course = $this->course->id;
         return [new \mod_playerpile_mod_form($data, 0, $cm, $this->course), $instance];
+    }
+
+    /**
+     * The form behind an activity, to read its elements, defaults and rules.
+     *
+     * @param \moodleform_mod $form The form.
+     * @return \MoodleQuickForm
+     */
+    private static function quickform(\moodleform_mod $form): \MoodleQuickForm {
+        return (new \ReflectionProperty(\moodleform::class, '_form'))->getValue($form);
+    }
+
+    /**
+     * The form of a new activity, as course/modedit.php?add=playerpile builds it.
+     *
+     * @return \mod_playerpile_mod_form
+     */
+    private function new_form(): \mod_playerpile_mod_form {
+        $current = (object)['course' => $this->course->id, 'section' => 0, 'modulename' => 'playerpile',
+            'add' => 'playerpile', 'instance' => '', 'coursemodule' => ''];
+        return new \mod_playerpile_mod_form($current, 0, null, $this->course);
+    }
+
+    /**
+     * A new activity starts with the values of SCOPE section 4.9.
+     *
+     * @return void
+     */
+    public function test_new_activity_defaults(): void {
+        $defaults = self::quickform($this->new_form())->_defaultValues;
+
+        $expected = ['levels' => 10, 'maxattempts' => 0, 'questiontrios' => 2, 'questionhints' => 1, 'booktrios' => 1,
+            'freeboosters' => 1, 'secondchance' => 1, 'hints' => 1, 'considererrors' => 0];
+        foreach ($expected as $field => $value) {
+            $this->assertEquals($value, $defaults[$field], $field);
+        }
+    }
+
+    /**
+     * The name keeps HTML out unless the site lets names carry it, and is capped at the column's 255 characters.
+     *
+     * @return void
+     */
+    public function test_name_field(): void {
+        set_config('formatstringstriptags', 1);
+        $mform = self::quickform($this->new_form());
+        $this->assertSame(PARAM_TEXT, $mform->_types['name']);
+        $rules = (new \ReflectionProperty(\HTML_QuickForm::class, '_rules'))->getValue($mform);
+        $limits = array_column(array_filter($rules['name'], fn(array $r): bool => $r['type'] === 'maxlength'), 'format');
+        $this->assertSame([255], array_map('intval', $limits));
+
+        set_config('formatstringstriptags', 0);
+        $this->assertSame(PARAM_CLEANHTML, self::quickform($this->new_form())->_types['name']);
+    }
+
+    /**
+     * "Consider errors" turns off without question trios, and the phases count without its box.
+     *
+     * @return void
+     */
+    public function test_field_dependencies(): void {
+        $mform = self::quickform($this->new_form());
+        $dependencies = (new \ReflectionProperty(\MoodleQuickForm::class, '_dependencies'))->getValue($mform);
+
+        $this->assertContains('considererrors', $dependencies['questiontrios']['eq']['0']);
+        $this->assertContains('completionphases', $dependencies['completionphasesenabled']['notchecked']['1']);
+    }
+
+    /**
+     * The rule survives on the course's "Default activity completion" page, where core builds this form with a
+     * suffix and silently drops any rule whose name lacks it.
+     *
+     * @return void
+     */
+    public function test_rule_kept_on_the_default_completion_page(): void {
+        global $DB;
+        $module = $DB->get_record('modules', ['name' => 'playerpile'], '*', MUST_EXIST);
+        $module->formattedname = get_string('modulename', 'mod_playerpile');
+        $defaultform = new \core_completion_defaultedit_form(null, [
+            'course' => $this->course,
+            'modules' => [$module->id => $module],
+        ]);
+        $mform = (new \ReflectionProperty($defaultform, '_form'))->getValue($defaultform);
+
+        $this->assertTrue($mform->elementExists('completionphasesgroup_playerpile'));
+        $names = array_map(
+            fn($element) => $element->getName(),
+            $mform->getElement('completionphasesgroup_playerpile')->getElements()
+        );
+        $this->assertSame(['completionphasesenabled_playerpile', 'completionphases_playerpile'], $names);
     }
 
     /**
@@ -74,10 +165,8 @@ final class mod_form_test extends \advanced_testcase {
             'instance' => $instance->id, 'coursemodule' => $instance->cmid, 'availabilityconditionsjson' => '',
             'cmidnumber' => ''];
 
-        $this->assertSame([], array_intersect_key(
-            $form->validation($base + ['completionphasesenabled' => 1, 'completionphases' => 20], []),
-            array_flip(['grade', 'maxattempts', 'completionphasesgroup'])
-        ));
+        $this->assertSame([], $form->validation($base, []));
+        $this->assertSame([], $form->validation($base + ['completionphasesenabled' => 1, 'completionphases' => 20], []));
 
         $errors = $form->validation(['grade' => -3, 'maxattempts' => -1, 'completionphasesenabled' => 1,
             'completionphases' => 21] + $base, []);
