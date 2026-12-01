@@ -74,6 +74,7 @@ function playerpile_add_instance(stdClass $data, ?mod_playerpile_mod_form $mform
 
     $data->timecreated = time();
     $data->timemodified = $data->timecreated;
+    playerpile_clean_gradepass($data);
     $data->id = $DB->insert_record('playerpile', $data);
     playerpile_grade_item_update(playerpile_with_idnumber($data));
 
@@ -93,6 +94,7 @@ function playerpile_update_instance(stdClass $data, ?mod_playerpile_mod_form $mf
     $data->id = $data->instance;
     $data->timemodified = time();
     $old = $DB->get_record('playerpile', ['id' => $data->id], '*', MUST_EXIST);
+    playerpile_clean_gradepass($data);
     $DB->update_record('playerpile', $data);
     $playerpile = playerpile_with_idnumber($data);
     playerpile_grade_item_update($playerpile);
@@ -321,6 +323,20 @@ function playerpile_pluginfile(
     }
     send_stored_file($file, null, 0, $forcedownload, $options);
     return true;
+}
+
+/**
+ * Turns an empty "grade to pass" into 0.
+ *
+ * The form sends null when the teacher leaves the field empty, and the column does not accept null.
+ *
+ * @param stdClass $data Data about to be saved.
+ * @return void
+ */
+function playerpile_clean_gradepass(stdClass $data): void {
+    if (property_exists($data, 'gradepass')) {
+        $data->gradepass = (float)$data->gradepass;
+    }
 }
 
 /**

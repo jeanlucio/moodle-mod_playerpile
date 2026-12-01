@@ -29,6 +29,7 @@ namespace mod_playerpile;
  * Tests for creating, updating and deleting a playerpile instance through the real course APIs.
  *
  * @covers ::playerpile_add_instance
+ * @covers ::playerpile_clean_gradepass
  * @covers ::playerpile_update_instance
  * @covers ::playerpile_delete_instance
  * @covers ::playerpile_get_coursemodule_info
@@ -60,6 +61,22 @@ final class lib_instance_test extends \advanced_testcase {
         $cm = get_coursemodule_from_instance('playerpile', $instance->id, $course->id, false, MUST_EXIST);
         $info = playerpile_get_coursemodule_info($cm);
         $this->assertSame('First', $info->name);
+    }
+
+    /**
+     * An empty "grade to pass", sent by the form as null, is stored as 0 on create and on update.
+     *
+     * @return void
+     */
+    public function test_empty_gradepass_is_stored_as_zero(): void {
+        global $DB;
+        $course = $this->getDataGenerator()->create_course();
+        $instance = $this->getDataGenerator()->create_module('playerpile', ['course' => $course->id, 'gradepass' => null]);
+        $this->assertSame(0.0, (float)$DB->get_field('playerpile', 'gradepass', ['id' => $instance->id]));
+
+        $DB->set_field('playerpile', 'gradepass', 30, ['id' => $instance->id]);
+        playerpile_update_instance((object)['instance' => $instance->id, 'gradepass' => null]);
+        $this->assertSame(0.0, (float)$DB->get_field('playerpile', 'gradepass', ['id' => $instance->id]));
     }
 
     /**
