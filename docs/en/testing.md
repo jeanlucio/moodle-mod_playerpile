@@ -59,10 +59,11 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | Test file | Cases | What is covered |
 |-----------|------:|-----------------|
 | `ai_card_generator_test.php` | 3 | Tests for ai_card_generator: the prompt, the shaping of the AI's answer, and the HTML a kept card is stored as. |
+| `ai_course_switch_test.php` | 2 | Tests that where the course turned the AI tools off, the generators are not offered and neither the AI Hub nor core_ai receives anything. |
 | `ai_policy_test.php` | 4 | Tests for the AI usage policy check. |
 | `ai_question_generator_test.php` | 23 | Tests for ai_question_generator — no database or network access needed. |
 | `attempt_manager_test.php` | 10 | Tests for starting, resuming, checkpointing and finishing attempts (SCOPE sections 4.6 and 4.10, CA18). |
-| `card_repository_test.php` | 5 | Tests for the information cards (SCOPE section 4.4, CA08, CA11). |
+| `card_repository_test.php` | 6 | Tests for the information cards (SCOPE section 4.4, CA08, CA11). |
 | `deal_generator_test.php` | 10 | Tests for the deal generator and its PRNG (SCOPE section 4.5, CA04, CA21). |
 | `event_log_test.php` | 3 | Tests for the event log of an attempt (SCOPE section 4.10). |
 | `grade_calculator_test.php` | 5 | Tests for grade_calculator: progress share, accuracy, level range and the date of the work behind the grade. |
@@ -78,7 +79,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | `questions_repository_test.php` | 33 | Tests for questions_repository. |
 | `replay_test.php` | 12 | Tests for the server-side replay (SCOPE sections 4.2 and 4.10, CA03, CA06, CA07, CA11). |
 | `report_service_test.php` | 3 | Tests for report_service: each student's progress, attempts, answers, helps and information opened (CA20). |
-| **Subtotal** | **176** | |
+| **Subtotal** | **179** | |
 
 ### PHPUnit — Privacy Tests (`tests/privacy/`)
 
@@ -87,7 +88,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | `provider_test.php` | 6 | Tests for the Privacy API provider (CA16). |
 | **Subtotal** | **6** | |
 
-| **Grand Total** | **261** |
+| **Grand Total** | **264** |
 
 ```bash
 vendor/bin/phpunit --testsuite mod_playerpile_testsuite

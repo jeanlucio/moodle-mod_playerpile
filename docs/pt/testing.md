@@ -59,10 +59,11 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | Arquivo de teste | Casos | O que é coberto (descrição do próprio teste) |
 |-----------|------:|-----------------|
 | `ai_card_generator_test.php` | 3 | Tests for ai_card_generator: the prompt, the shaping of the AI's answer, and the HTML a kept card is stored as. |
+| `ai_course_switch_test.php` | 2 | Testes de que, onde o curso desligou as ferramentas de IA, os geradores não são oferecidos e nem o AI Hub nem o core_ai recebem nada. |
 | `ai_policy_test.php` | 4 | Tests for the AI usage policy check. |
 | `ai_question_generator_test.php` | 23 | Tests for ai_question_generator — no database or network access needed. |
 | `attempt_manager_test.php` | 10 | Tests for starting, resuming, checkpointing and finishing attempts (SCOPE sections 4.6 and 4.10, CA18). |
-| `card_repository_test.php` | 5 | Tests for the information cards (SCOPE section 4.4, CA08, CA11). |
+| `card_repository_test.php` | 6 | Tests for the information cards (SCOPE section 4.4, CA08, CA11). |
 | `deal_generator_test.php` | 10 | Tests for the deal generator and its PRNG (SCOPE section 4.5, CA04, CA21). |
 | `event_log_test.php` | 3 | Tests for the event log of an attempt (SCOPE section 4.10). |
 | `grade_calculator_test.php` | 5 | Tests for grade_calculator: progress share, accuracy, level range and the date of the work behind the grade. |
@@ -78,7 +79,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | `questions_repository_test.php` | 33 | Tests for questions_repository. |
 | `replay_test.php` | 12 | Tests for the server-side replay (SCOPE sections 4.2 and 4.10, CA03, CA06, CA07, CA11). |
 | `report_service_test.php` | 3 | Tests for report_service: each student's progress, attempts, answers, helps and information opened (CA20). |
-| **Subtotal** | **176** | |
+| **Subtotal** | **179** | |
 
 ### PHPUnit — Testes de Privacidade (`tests/privacy/`)
 
@@ -87,7 +88,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | `provider_test.php` | 6 | Tests for the Privacy API provider (CA16). |
 | **Subtotal** | **6** | |
 
-| **Total Geral** | **261** |
+| **Total Geral** | **264** |
 
 ```bash
 vendor/bin/phpunit --testsuite mod_playerpile_testsuite

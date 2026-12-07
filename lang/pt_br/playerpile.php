@@ -110,6 +110,7 @@ $string['endlevel'] = 'Nível final';
 $string['endlevel_help'] = 'O último nível da Campanha. Cada nível tem 10 fases, e os níveis ficam mais difíceis. Com o mesmo nível inicial e final, a Campanha tem só aquele nível.';
 $string['endphase'] = 'Encerrar a fase';
 $string['error'] = 'Algo deu errado';
+$string['error_aidisabledincourse'] = 'As ferramentas de IA estão desativadas neste curso.';
 $string['error_aigenerate'] = 'Não foi possível gerar perguntas agora. Tente novamente mais tarde.';
 $string['error_aipolicy'] = 'Você ainda não aceitou a política de uso de IA deste site. Recarregue a página e aceite-a para usar os recursos de IA.';
 $string['error_aitopicrequired'] = 'Digite um tema antes de gerar perguntas.';

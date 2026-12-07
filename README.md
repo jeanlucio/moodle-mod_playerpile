@@ -38,7 +38,8 @@ the topic they typed, the number of items requested, the question type (for ques
 fixed formatting instructions. No student data and no course content is included. The request goes through the
 companion [local_aihub](https://github.com/jeanlucio/moodle-local_aihub) plugin when it is installed and has a key
 configured, otherwise through Moodle's own `core_ai` subsystem, so the provider is whichever one the administrator
-configured there. If neither is available the generators are simply not offered. Generated questions are saved as
+configured there. If neither is available, or the course has its "Allow AI tools for this course" setting off, the generators are
+simply not offered. Generated questions are saved as
 pending and never reach a student before the teacher approves them.
 
 Full disclosure:
@@ -115,7 +116,8 @@ composto pelo tema digitado, pela quantidade pedida, pelo tipo de questão (nas 
 por instruções fixas de formato. Nenhum dado de estudante nem conteúdo do curso é incluído. O pedido passa pelo plugin
 companheiro [local_aihub](https://github.com/jeanlucio/moodle-local_aihub) quando ele está instalado e tem uma chave
 configurada, e senão pelo subsistema `core_ai` do próprio Moodle, de modo que o provedor é o que o administrador
-configurou ali. Se nenhum dos dois estiver disponível, os geradores simplesmente não são oferecidos. As questões
+configurou ali. Se nenhum dos dois estiver disponível, ou se o curso estiver com a opção "Permitir ferramentas de IA para este curso"
+desligada, os geradores simplesmente não são oferecidos. As questões
 geradas ficam pendentes e nunca chegam a um estudante antes de o professor aprová-las.
 
 Divulgação completa:

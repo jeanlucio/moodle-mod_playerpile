@@ -19,3 +19,6 @@ informações* (capability `mod/playerpile:managecards`). Eles só são oferecid
   geradas ficam *pendentes* e nunca são sorteadas antes de o professor aprová-las; as informações só são salvas quando
   o professor as escolhe.
 * **Sem fonte de IA:** os geradores não são oferecidos; todo o resto continua funcionando.
+* **Num curso com as ferramentas de IA desligadas:** quando "Permitir ferramentas de IA para este
+  curso" (ou "Permitir ferramentas de IA nesta atividade") está desligada (Moodle 5.1+), os geradores não são oferecidos
+  e nada é enviado a fonte nenhuma, o AI Hub incluído.

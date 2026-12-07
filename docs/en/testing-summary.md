@@ -59,10 +59,11 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | Test file | Cases |
 |-----------|------:|
 | `ai_card_generator_test.php` | 3 |
+| `ai_course_switch_test.php` | 2 | Tests that where the course turned the AI tools off, the generators are not offered and neither the AI Hub nor core_ai receives anything. |
 | `ai_policy_test.php` | 4 |
 | `ai_question_generator_test.php` | 23 |
 | `attempt_manager_test.php` | 10 |
-| `card_repository_test.php` | 5 |
+| `card_repository_test.php` | 6 |
 | `deal_generator_test.php` | 10 |
 | `event_log_test.php` | 3 |
 | `grade_calculator_test.php` | 5 |
@@ -78,7 +79,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | `questions_repository_test.php` | 33 |
 | `replay_test.php` | 12 |
 | `report_service_test.php` | 3 |
-| **Subtotal** | **176** |
+| **Subtotal** | **179** |
 
 ### PHPUnit — Privacy Tests (`tests/privacy/`)
 
@@ -87,7 +88,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | `provider_test.php` | 6 |
 | **Subtotal** | **6** |
 
-| **Grand Total** | **261** |
+| **Grand Total** | **264** |
 
 ```bash
 vendor/bin/phpunit --testsuite mod_playerpile_testsuite

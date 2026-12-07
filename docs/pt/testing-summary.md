@@ -59,10 +59,11 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | Arquivo de teste | Casos |
 |-----------|------:|
 | `ai_card_generator_test.php` | 3 |
+| `ai_course_switch_test.php` | 2 | Testes de que, onde o curso desligou as ferramentas de IA, os geradores não são oferecidos e nem o AI Hub nem o core_ai recebem nada. |
 | `ai_policy_test.php` | 4 |
 | `ai_question_generator_test.php` | 23 |
 | `attempt_manager_test.php` | 10 |
-| `card_repository_test.php` | 5 |
+| `card_repository_test.php` | 6 |
 | `deal_generator_test.php` | 10 |
 | `event_log_test.php` | 3 |
 | `grade_calculator_test.php` | 5 |
@@ -78,7 +79,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | `questions_repository_test.php` | 33 |
 | `replay_test.php` | 12 |
 | `report_service_test.php` | 3 |
-| **Subtotal** | **176** |
+| **Subtotal** | **179** |
 
 ### PHPUnit — Testes de Privacidade (`tests/privacy/`)
 
@@ -87,7 +88,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | `provider_test.php` | 6 |
 | **Subtotal** | **6** |
 
-| **Total Geral** | **261** |
+| **Total Geral** | **264** |
 
 ```bash
 vendor/bin/phpunit --testsuite mod_playerpile_testsuite

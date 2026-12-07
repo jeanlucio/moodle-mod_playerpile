@@ -110,6 +110,7 @@ $string['endlevel'] = 'Last level';
 $string['endlevel_help'] = 'The last level of the Campaign. Each level has 10 phases, and the levels grow harder. With the same first and last level, the Campaign has only that level.';
 $string['endphase'] = 'End the phase';
 $string['error'] = 'Something went wrong';
+$string['error_aidisabledincourse'] = 'The AI tools are turned off in this course.';
 $string['error_aigenerate'] = 'Could not generate questions right now. Please try again later.';
 $string['error_aipolicy'] = 'You have not accepted this site\'s AI usage policy yet. Reload the page and accept it to use the AI features.';
 $string['error_aitopicrequired'] = 'Enter a topic before generating questions.';
