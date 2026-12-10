@@ -6,6 +6,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 
 | Arquivo de teste | Casos |
 |-----------|------:|
+| `ai_notice_test.php` | 1 |
 | `backup_restore_test.php` | 6 |
 | `cross_instance_security_test.php` | 4 |
 | `lib_grade_test.php` | 4 |
@@ -13,7 +14,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | `lib_supports_test.php` | 2 |
 | `mod_form_test.php` | 10 |
 | `upgrade_test.php` | 1 |
-| **Subtotal** | **36** |
+| **Subtotal** | **37** |
 
 ### PHPUnit — Testes de Conclusão (`tests/completion/`)
 
@@ -88,7 +89,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | `provider_test.php` | 6 |
 | **Subtotal** | **6** |
 
-| **Total Geral** | **264** |
+| **Total Geral** | **265** |
 
 ```bash
 vendor/bin/phpunit --testsuite mod_playerpile_testsuite

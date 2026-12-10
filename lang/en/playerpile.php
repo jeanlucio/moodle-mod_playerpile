@@ -30,6 +30,7 @@ $string['addquestion'] = 'Add question';
 $string['ai_cardcount'] = 'How many pieces of information';
 $string['ai_cardplacement_note'] = 'The information is saved for this level and phase, and both can be changed later.';
 $string['ai_placement_note'] = 'The questions are saved for this level and phase, and can be changed later.';
+$string['ai_privacy_notice'] = 'What you type here is sent to an AI provider. Do not include personal data of students.';
 $string['ai_qtype'] = 'Question type';
 $string['ai_qtype_both'] = 'Multiple choice and True/False';
 $string['aicount'] = 'How many questions';

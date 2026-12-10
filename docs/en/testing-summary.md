@@ -6,6 +6,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 
 | Test file | Cases |
 |-----------|------:|
+| `ai_notice_test.php` | 1 |
 | `backup_restore_test.php` | 6 |
 | `cross_instance_security_test.php` | 4 |
 | `lib_grade_test.php` | 4 |
@@ -13,7 +14,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | `lib_supports_test.php` | 2 |
 | `mod_form_test.php` | 10 |
 | `upgrade_test.php` | 1 |
-| **Subtotal** | **36** |
+| **Subtotal** | **37** |
 
 ### PHPUnit — Completion Tests (`tests/completion/`)
 
@@ -88,7 +89,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | `provider_test.php` | 6 |
 | **Subtotal** | **6** |
 
-| **Grand Total** | **264** |
+| **Grand Total** | **265** |
 
 ```bash
 vendor/bin/phpunit --testsuite mod_playerpile_testsuite

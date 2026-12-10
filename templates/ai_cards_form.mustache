@@ -35,7 +35,11 @@
 <div class="pl-ai-cards-form">
     <div class="mb-3">
         <label for="pl-ai-cards-topic" class="form-label">{{#str}} aitopic, mod_playerpile {{/str}}</label>
-        <input type="text" id="pl-ai-cards-topic" class="form-control" data-region="topic" maxlength="255">
+        <input type="text" id="pl-ai-cards-topic" class="form-control" data-region="topic" maxlength="255"
+               aria-describedby="pl-ai-cards-notice">
+        <p class="alert alert-info py-1 px-2 small mt-2 mb-0" role="note" id="pl-ai-cards-notice">
+            {{#str}} ai_privacy_notice, mod_playerpile {{/str}}
+        </p>
     </div>
     <div class="mb-3">
         <label for="pl-ai-cards-count" class="form-label">{{#str}} ai_cardcount, mod_playerpile {{/str}}</label>

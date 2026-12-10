@@ -6,6 +6,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 
 | Test file | Cases | What is covered |
 |-----------|------:|-----------------|
+| `ai_notice_test.php` | 1 | Every AI generation form shows the AI privacy notice and ties the fields sent to the AI to it |
 | `backup_restore_test.php` | 6 | Tests that backup and restore, and "Duplicate", carry the settings, the question bank, the information cards with their files and links, and the students' attempts with every id remapped (CA15). |
 | `cross_instance_security_test.php` | 4 | Isolation between activities and between students, through the real entry points (SCOPE section 13). |
 | `lib_grade_test.php` | 4 | Tests for the grade item, the grades sent at the end of a phase and their recompute when a setting changes. |
@@ -13,7 +14,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | `lib_supports_test.php` | 2 | Tests for playerpile_supports() — no database access needed. |
 | `mod_form_test.php` | 10 | Tests for mod_playerpile_mod_form: validation, the completion rule's names and clearing an unticked rule. |
 | `upgrade_test.php` | 1 | Tests for the upgrade steps of mod_playerpile. |
-| **Subtotal** | **36** | |
+| **Subtotal** | **37** | |
 
 ### PHPUnit — Completion Tests (`tests/completion/`)
 
@@ -88,7 +89,7 @@ PlayerPile ships with a PHPUnit suite covering the rules engine and its server-s
 | `provider_test.php` | 6 | Tests for the Privacy API provider (CA16). |
 | **Subtotal** | **6** | |
 
-| **Grand Total** | **264** |
+| **Grand Total** | **265** |
 
 ```bash
 vendor/bin/phpunit --testsuite mod_playerpile_testsuite

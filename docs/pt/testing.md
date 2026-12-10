@@ -6,6 +6,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 
 | Arquivo de teste | Casos | O que é coberto (descrição do próprio teste) |
 |-----------|------:|-----------------|
+| `ai_notice_test.php` | 1 | Todo formulário de geração por IA mostra o aviso de privacidade de IA e liga a ele os campos enviados à IA |
 | `backup_restore_test.php` | 6 | Tests that backup and restore, and "Duplicate", carry the settings, the question bank, the information cards with their files and links, and the students' attempts with every id remapped (CA15). |
 | `cross_instance_security_test.php` | 4 | Isolation between activities and between students, through the real entry points (SCOPE section 13). |
 | `lib_grade_test.php` | 4 | Tests for the grade item, the grades sent at the end of a phase and their recompute when a setting changes. |
@@ -13,7 +14,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | `lib_supports_test.php` | 2 | Tests for playerpile_supports() — no database access needed. |
 | `mod_form_test.php` | 10 | Tests for mod_playerpile_mod_form: validation, the completion rule's names and clearing an unticked rule. |
 | `upgrade_test.php` | 1 | Tests for the upgrade steps of mod_playerpile. |
-| **Subtotal** | **36** | |
+| **Subtotal** | **37** | |
 
 ### PHPUnit — Testes de Conclusão (`tests/completion/`)
 
@@ -88,7 +89,7 @@ O PlayerPile traz uma suíte PHPUnit que cobre o motor de regras e a re-simulaç
 | `provider_test.php` | 6 | Tests for the Privacy API provider (CA16). |
 | **Subtotal** | **6** | |
 
-| **Total Geral** | **264** |
+| **Total Geral** | **265** |
 
 ```bash
 vendor/bin/phpunit --testsuite mod_playerpile_testsuite

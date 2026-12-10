@@ -47,7 +47,10 @@
 <div class="pl-ai-generate-form">
     <div class="mb-3">
         <label for="pl-ai-topic" class="form-label">{{topiclabel}}</label>
-        <input type="text" id="pl-ai-topic" class="form-control" data-region="topic">
+        <input type="text" id="pl-ai-topic" class="form-control" data-region="topic" aria-describedby="pl-ai-notice">
+        <p class="alert alert-info py-1 px-2 small mt-2 mb-0" role="note" id="pl-ai-notice">
+            {{#str}} ai_privacy_notice, mod_playerpile {{/str}}
+        </p>
     </div>
     <div class="mb-3">
         <label for="pl-ai-count" class="form-label">{{countlabel}}</label>
