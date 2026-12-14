@@ -110,7 +110,8 @@ final class provider_test extends provider_testcase {
     }
 
     /**
-     * The declared columns of the students' tables are exactly their columns, so a new column cannot go undeclared.
+     * The declared columns of the students' tables are exactly their columns, and every column of the content
+     * tables is declared or listed as left out, so a new column cannot go undeclared.
      *
      * @return void
      */
@@ -131,6 +132,26 @@ final class provider_test extends provider_testcase {
 
         $items = provider::get_metadata(new collection('mod_playerpile'))->get_collection();
         $this->assertCount(7, $items);
+
+        // The questions and cards are the teacher's content: only who added them identifies a person, so the
+        // rest is left out on purpose. A new column must be declared or added to this list.
+        $leftout = [
+            'playerpile_cards' => ['playerpileid', 'content', 'contentformat', 'cardlevel', 'cardphase', 'sortorder',
+                'timemodified'],
+            'playerpile_questions' => ['playerpileid', 'qtype', 'questiontextformat', 'generalfeedback', 'hint',
+                'source', 'sourceid', 'approved', 'phase', 'questionlevel', 'timemodified'],
+        ];
+        $declaredbytable = [];
+        foreach ($items as $item) {
+            $declaredbytable[$item->get_name()] = array_keys($item->get_privacy_fields() ?? []);
+        }
+        foreach ($leftout as $table => $omitted) {
+            $columns = array_values(array_diff(array_keys($DB->get_columns($table)), ['id']));
+            $accounted = array_merge($declaredbytable[$table], $omitted);
+            sort($columns);
+            sort($accounted);
+            $this->assertSame($columns, $accounted, $table);
+        }
         foreach ($items as $item) {
             $this->assertTrue(get_string_manager()->string_exists($item->get_summary(), 'mod_playerpile'));
             foreach ($item->get_privacy_fields() ?? [] as $string) {

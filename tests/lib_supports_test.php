@@ -50,6 +50,7 @@ final class lib_supports_test extends \basic_testcase {
         $this->assertTrue(playerpile_supports(FEATURE_MOD_INTRO));
         $this->assertTrue(playerpile_supports(FEATURE_BACKUP_MOODLE2));
         $this->assertSame(MOD_PURPOSE_ASSESSMENT, playerpile_supports(FEATURE_MOD_PURPOSE));
+        $this->assertTrue(playerpile_supports(FEATURE_GROUPS));
         $this->assertNull(playerpile_supports('unknown_feature'));
     }
 
